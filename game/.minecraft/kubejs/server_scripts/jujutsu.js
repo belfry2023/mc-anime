@@ -115,7 +115,11 @@
     return [x / n, y / n, z / n]
   }
   function scaled(m, v) {
-    return v * (team.roleOf(m) === 'saint' && phase(m) ? 2 : 1)
+    var d = m.persistentData,
+      mul = team.roleOf(m) === 'saint' && phase(m) ? 2 : 1
+    if (d.getLong('mkLinkEnd') > time(m)) mul *= 1.4
+    mul *= 1 + d.getInt('mkBondPct') / 100
+    return v * mul
   }
   function hit(m, e, amount, id) {
     if (!hostile(m, e)) return false

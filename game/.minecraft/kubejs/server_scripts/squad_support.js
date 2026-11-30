@@ -406,13 +406,16 @@
       spiritGuardCheck(e)
     }
     if (!j.active(e)) return
+    if (global.mkSq && global.mkSq.gate(e)) return
     var now = clock(e),
       d = e.persistentData
     if (role === 'star' || role === 'saint') j.advance(e)
     if (now % 4 !== 0 && !(role === 'magic' && now % 2 === 0)) return
     var p = e.getOwner()
     if (!p || !p.isPlayer()) return
-    var target = j.nearest(e, role === 'magic' ? 26 : 36, true)
+    var focus = s.lookup(e.level, String(p.persistentData.getString('mkSqFocus')))
+    if (focus && (!focus.isAlive() || !j.hostile(e, focus))) focus = null
+    var target = focus || j.nearest(e, role === 'magic' ? 26 : 36, true)
     if (now % 20 === 0 && (role === 'saint' || role === 'star')) {
       d.putInt('mkEnergy', Math.min(j.capacity(e), d.getInt('mkEnergy') + (role === 'star' ? 240 : 8)))
       if (role === 'saint') spirits(e, target)
@@ -429,7 +432,9 @@
         d.putLong('mkSupplementAt', now)
         d.putString('mkSupplementTarget', String(target.uuid))
         e.swing('main_hand')
-        j.hit(e, target, e.getAttributeValue(A.ATTACK_DAMAGE), 'blade')
+        var bladeDmg = e.getAttributeValue(A.ATTACK_DAMAGE)
+        if (global.mkSq && global.mkSq.execute(e, target, bladeDmg)) return
+        j.hit(e, target, bladeDmg, 'blade')
       }
       return
     }
@@ -518,6 +523,7 @@
     if (!m || !m.isLiving() || ev.amount <= 0) return
     var id = damageId(src)
     if (id !== 'mk:echo' && isRanged(src, id, ev.entity)) echo(ev.entity, m, ev.amount)
+    if (s.roleOf(m) === 'fox' && j.hostile(m, ev.entity)) ev.entity.persistentData.putLong('mkMarkEnd', clock(m) + 60)
   }
   function death(ev) {
     var e = ev.entity,

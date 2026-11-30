@@ -1,0 +1,417 @@
+// priority: 30
+// 女仆小队：/mksq 指挥 · 连携 · 大招 · 倒地救援 · 羁绊战力
+;(function () {
+  var s = global.mkSquad,
+    j = global.mkJutsu,
+    fx = global.mkFX
+  var A = Java.loadClass('net.minecraft.world.entity.ai.attributes.Attributes')
+  var Types = Java.loadClass('net.minecraft.world.damagesource.DamageTypes')
+  var Living = Java.loadClass('net.minecraft.world.entity.LivingEntity')
+  var Stats = Java.loadClass('cn.blockforge.touhou_little_maid_personality.emotion.MaidStatsStore')
+  var maidId = 'touhou_little_maid:maid'
+  var names = { saint: '圣女', star: '斯塔·柏', fox: '新春纸板狐', magic: '魔法女仆' }
+  var ULT = { saint: 1200, star: 1200, fox: 1000, magic: 900 }
+
+  function clock(e) {
+    return Number(e.level.getTime())
+  }
+  function mode(p) {
+    return String(p.persistentData.getString('mkSqMode')) || 'auto'
+  }
+  function bondPct(m) {
+    try {
+      var st = Stats.get(m)
+      var v = (st.loyalty + st.mood + st.closeness + st.obsession) / 4
+      return Math.max(0, Math.min(30, Math.round(v * 0.3)))
+    } catch (err) {
+      return 0
+    }
+  }
+  function list(p) {
+    var out = []
+    Object.keys(s.roles).forEach((key) => {
+      var m = s.get(p, key)
+      if (m) out.push([key, m])
+    })
+    return out
+  }
+
+  // ===== /mksq 指挥 =====
+  // 返回 true 表示「小队 AI 本 tick 不要自己行动」
+  function gate(e) {
+    if (e.tags.contains('mk_down')) return true
+    var p = e.getOwner()
+    if (!p || !p.isPlayer()) return false
+    var md = mode(p)
+    return md === 'hold' || md === 'retreat'
+  }
+  function approach(m, p, gap) {
+    if (m.distanceToEntity(p) <= gap + 1.5) return
+    if (clock(m) % 10 !== 0) return
+    m.getNavigation().moveTo(p, 1.15)
+    m.getLookControl().setLookAt(p, 30, 30)
+  }
+
+  // ===== 连携：圣女领域 → 全队增伤 =====
+  function link(p, end) {
+    list(p).forEach(function (pair) {
+      var key = pair[0],
+        m = pair[1]
+      if (key === 'saint') return
+      m.persistentData.putLong('mkLinkEnd', end)
+    })
+    var p2 = p.persistentData
+    if (p2.getLong('mkLinkNoticeAt') < clock(p)) {
+      p2.putLong('mkLinkNoticeAt', clock(p) + 100)
+      p.tell('§d连携 · 领域协同：域内女仆伤害 +40%')
+    }
+  }
+  // 魔法女仆对「弹痕」目标的处决
+  function execute(e, target, base) {
+    var d = target.persistentData
+    if (!d || d.getLong('mkMarkEnd') <= clock(e)) return false
+    d.putLong('mkMarkEnd', 0)
+    var dmg = base * 3
+    var ok = j.hit(e, target, dmg, 'blade')
+    if (ok) {
+      fx.play(e, 'cleave', fx.center(target), e.getOwner())
+      fx.dot(e.level, 'SWEEP_ATTACK', fx.center(target), 18, 0.8)
+      j.area(e, target.x, target.y, target.z, 4).forEach(function (o) {
+        if (o !== target && j.hostile(e, o)) j.hit(e, o, dmg * 0.35, 'cleave')
+      })
+      if (e.getOwner()) e.getOwner().tell('§c连携 · 处决')
+    }
+    return true
+  }
+  // 斯塔·柏的茈命中弹痕 → 引爆
+  function detonate(m, p, t) {
+    var d = m.persistentData
+    if (!d.contains('mkOrb_purple')) return
+    if (d.getLong('mkDetonated') === t) return
+    var job = d.getCompound('mkOrb_purple')
+    var x = job.getDouble('X'),
+      y = job.getDouble('Y'),
+      z = job.getDouble('Z')
+    var marked = []
+    j.area(m, x, y, z, 16).forEach(function (e) {
+      if (j.hostile(m, e) && e.persistentData.getLong('mkMarkEnd') > t) marked.push(e)
+    })
+    if (!marked.length) return
+    d.putLong('mkDetonated', t)
+    marked.forEach(function (e) {
+      e.persistentData.putLong('mkMarkEnd', 0)
+      j.hit(m, e, 60, 'ranged')
+      fx.dot(m.level, 'ELECTRIC_SPARK', fx.center(e), 24, 1.2)
+      fx.dot(m.level, 'EXPLOSION', fx.center(e), 2, 0.6)
+    })
+    if (p) p.tell('§5连携 · 茈引爆弹痕')
+  }
+
+  // ===== 大招 =====
+  function ultSaint(m, p) {
+    m.persistentData.putInt('mkEnergy', 240)
+    var ok = j.domain(m)
+    if (ok) {
+      j.area(m, m.x, m.y, m.z, 16).forEach(function (e) {
+        if (j.hostile(m, e)) j.hit(m, e, 30, 'domain')
+      })
+      if (p) p.tell('§d大招 · 无量空处')
+    }
+    return ok
+  }
+  function ultStar(m, p) {
+    var t = j.nearest(m, 40, true)
+    var dx = t ? t.x - m.x : p.lookAngle.x
+    var dz = t ? t.z - m.z : p.lookAngle.z
+    var n = Math.sqrt(dx * dx + dz * dz) || 1
+    dx /= n
+    dz /= n
+    var hits = 0
+    j.area(m, m.x, m.y, m.z, 26).forEach(function (e) {
+      if (!j.hostile(m, e)) return
+      var ex = e.x - m.x,
+        ez = e.z - m.z
+      var dist = Math.sqrt(ex * ex + ez * ez) || 1
+      if ((ex * dx + ez * dz) / dist < 0.55) return
+      if (j.hit(m, e, 120, 'ranged')) hits++
+      fx.dot(m.level, 'DRAGON_BREATH', fx.center(e), 8, 0.5)
+    })
+    for (var i = 1; i <= 24; i++)
+      fx.dot(m.level, 'SOUL_FIRE_FLAME', [m.x + dx * i, m.eyeY, m.z + dz * i], 2, 0.3)
+    if (hits && p) p.tell('§b大招 · 茈·开（命中 ' + hits + ' 个目标）')
+    return hits
+  }
+  function ultFox(m, p) {
+    m.persistentData.putLong('mkBarrageEnd', clock(m) + 60)
+    m.persistentData.putLong('mkBarrageAt', clock(m))
+    if (p) p.tell('§6大招 · 弹幕覆盖')
+    return true
+  }
+  function ultMagic(m, p) {
+    var t = j.nearest(m, 12, true)
+    if (!t) return false
+    var spot = s.safeSpot(m, t, 2)
+    if (spot) m.teleportTo(spot[0], spot[1], spot[2])
+    var base = m.getAttributeValue(A.ATTACK_DAMAGE) * 8
+    if (t.persistentData.getLong('mkMarkEnd') > clock(m)) {
+      t.persistentData.putLong('mkMarkEnd', 0)
+      base *= 2
+    }
+    fx.play(m, 'cleave', fx.center(t), p)
+    m.swing('main_hand')
+    j.hit(m, t, base, 'blade')
+    if (p) p.tell('§b大招 · 居合·断潮')
+    return true
+  }
+  function burst(p) {
+    var fired = 0
+    list(p).forEach(function (pair) {
+      var key = pair[0],
+        m = pair[1],
+        d = m.persistentData,
+        t = clock(m)
+      if (d.getLong('mkUltAt') > t) return
+      var ok = false
+      if (key === 'saint') ok = ultSaint(m, p)
+      else if (key === 'star') ok = ultStar(m, p) > 0
+      else if (key === 'fox') ok = ultFox(m, p)
+      else if (key === 'magic') ok = ultMagic(m, p)
+      if (ok) {
+        d.putLong('mkUltAt', t + ULT[key])
+        fired++
+      }
+    })
+    p.tell(fired ? '§a小队开火：' + fired + ' 名队员释放了大招。' : '§7没有可用的大招（冷却中或不在身边）。')
+    return fired
+  }
+  function barrage(m, t) {
+    var d = m.persistentData
+    if (d.getLong('mkBarrageAt') > t) return
+    d.putLong('mkBarrageAt', t + 2)
+    var targets = j.area(m, m.x, m.y, m.z, 14).filter(function (e) {
+      return j.hostile(m, e)
+    })
+    if (!targets.length) return
+    m.swing('main_hand')
+    for (var i = 0; i < Math.min(3, targets.length); i++) {
+      j.hit(m, targets[i], m.getAttributeValue(A.ATTACK_DAMAGE), 'ranged')
+      fx.dot(m.level, 'END_ROD', fx.center(targets[i]), 3, 0.2)
+    }
+  }
+
+  // ===== 倒地与救援 =====
+  function downed(m, p) {
+    var d = m.persistentData,
+      t = clock(m)
+    var v = m.getDeltaMovement()
+    m.setDeltaMovement(0, Math.max(-0.2, v.y), 0)
+    try {
+      if (p.isShiftKeyDown() && p.distanceToEntity(m) <= 4) d.putInt('mkRevive', d.getInt('mkRevive') + 5)
+    } catch (err) {}
+    if (d.getInt('mkRevive') >= 100 || t >= d.getLong('mkDownEnd')) revive(m, p)
+  }
+  function revive(m, p) {
+    var d = m.persistentData
+    m.removeTag('mk_down')
+    try {
+      m.setNoAi(false)
+    } catch (err) {}
+    m.setHealth(Math.max(m.health, m.maxHealth * 0.5))
+    d.putInt('mkRevive', 0)
+    d.putLong('mkDownEnd', 0)
+    fx.play(m, 'phase', null, p)
+    if (p) p.tell('§a' + names[s.roleOf(m)] + ' 重新站起来了。')
+  }
+  function death(ev) {
+    var e = ev.entity
+    if (String(e.type) !== maidId || !s.roleOf(e) || e.tags.contains('mk_down')) return false
+    var src = ev.source
+    if (src.is(Types.GENERIC_KILL) || src.is(Types.FELL_OUT_OF_WORLD)) return false
+    ev.setCanceled(true)
+    var d = e.persistentData,
+      t = clock(e)
+    e.setHealth(1)
+    e.addTag('mk_down')
+    d.putLong('mkDownEnd', t + 600)
+    d.putInt('mkRevive', 0)
+    try {
+      e.setNoAi(true)
+    } catch (err) {}
+    var p = e.getOwner()
+    fx.play(e, 'ward', null, p)
+    if (p) p.tell('§c' + names[s.roleOf(e)] + ' 倒下了！靠近她按住 Shift 5 秒救起（30 秒后自行苏醒）。')
+    return true
+  }
+  function hurt(ev) {
+    var e = ev.entity
+    if (e.tags.contains('mk_down')) {
+      ev.setAmount(0)
+      return
+    }
+    var role = s.roleOf(e)
+    if (role) {
+      var pct = e.persistentData.getInt('mkBondPct')
+      if (pct > 0) ev.setAmount(ev.amount * (1 - pct / 200))
+      return
+    }
+    if (!e.isPlayer()) return
+    var p = e,
+      amount = ev.amount
+    if (p.health - amount > 0) return
+    if (p.persistentData.getLong('mkGuardAt') > clock(p)) return
+    var squad = list(p)
+    for (var i = 0; i < squad.length; i++) {
+      var key = squad[i][0],
+        m = squad[i][1]
+      if (bondPct(m) < 27 || m.distanceToEntity(p) > 12) continue
+      if (m.persistentData.getLong('mkGuardAt') > clock(m)) continue
+      m.persistentData.putLong('mkGuardAt', clock(m) + 6000)
+      p.persistentData.putLong('mkGuardAt', clock(p) + 6000)
+      ev.setAmount(0)
+      m.setHealth(Math.max(1, m.health - Math.max(1, amount * 0.5)))
+      fx.play(m, 'ward', null, p)
+      p.tell('§6绝对守护 · ' + names[key] + ' 替你挡下了这一击。')
+      return
+    }
+  }
+
+  function status(p) {
+    var md = mode(p)
+    var label = { auto: '自动', hold: '停手', push: '推进', focus: '集火', guard: '护卫', retreat: '撤退' }
+    p.tell('§b小队指令：' + (label[md] || md))
+    var focusId = String(p.persistentData.getString('mkSqFocus'))
+    if (focusId) {
+      var f = s.lookup(p.level, focusId)
+      if (f) p.tell('§7集火目标：' + f.getDisplayName().getString())
+    }
+    var t = clock(p)
+    list(p).forEach(function (pair) {
+      var key = pair[0],
+        m = pair[1],
+        d = m.persistentData
+      var cd = Math.max(0, Math.ceil((d.getLong('mkUltAt') - t) / 20))
+      p.tell(
+        '§7' +
+          names[key] +
+          ' · ' +
+          Math.ceil(m.health) +
+          '/' +
+          Math.ceil(m.maxHealth) +
+          ' HP · 羁绊' +
+          bondPct(m) +
+          '% · 大招' +
+          (cd > 0 ? '冷却 ' + cd + 's' : '§a就绪') +
+          (m.tags.contains('mk_down') ? ' §c倒地' : '')
+      )
+    })
+  }
+  function focusTarget(p) {
+    var best = null,
+      bestDot = 0.72
+    j.area(p, p.x, p.y, p.z, 40).forEach(function (e) {
+      if (!(e instanceof Living) || e.isPlayer() || String(e.type) === maidId) return
+      var dx = e.x - p.x,
+        dy = e.y + 1 - p.eyeY,
+        dz = e.z - p.z
+      var dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1
+      var dot = (dx * p.lookAngle.x + dy * p.lookAngle.y + dz * p.lookAngle.z) / dist
+      if (dot > bestDot) {
+        bestDot = dot
+        best = e
+      }
+    })
+    return best
+  }
+
+  global.mkSq = { gate: gate, execute: execute, burst: burst, status: status, bondPct: bondPct }
+
+  ServerEvents.tick(function (ev) {
+    var server = ev.server
+    if (!server || server.tickCount % 5 !== 0) return
+    server.players.forEach(function (p) {
+      var md = mode(p)
+      var domainEnd = 0
+      list(p).forEach(function (pair) {
+        var key = pair[0],
+          m = pair[1],
+          d = m.persistentData,
+          t = clock(m)
+        if (d.getLong('mkDomainEnd') > t) domainEnd = Math.max(domainEnd, d.getLong('mkDomainEnd'))
+        if (m.tags.contains('mk_down')) {
+          downed(m, p)
+          return
+        }
+        if (t % 60 < 5) d.putInt('mkBondPct', bondPct(m))
+        if (md === 'guard' || md === 'retreat') approach(m, p, md === 'retreat' ? 2 : 3)
+        if (key === 'star') detonate(m, p, t)
+        if (d.getLong('mkBarrageEnd') > t) barrage(m, t)
+      })
+      if (domainEnd > 0) link(p, domainEnd)
+    })
+  })
+
+  ServerEvents.commandRegistry(function (event) {
+    var L = event.commands.literal
+    function setMode(c, md, text) {
+      var p = c.source.playerOrException
+      p.persistentData.putString('mkSqMode', md)
+      if (md !== 'focus') p.persistentData.putString('mkSqFocus', '')
+      p.tell('§b小队指令：' + text)
+      return 1
+    }
+    event.register(
+      L('mksq')
+        .executes(function (c) {
+          status(c.source.playerOrException)
+          return 1
+        })
+        .then(
+          L('auto').executes(function (c) {
+            return setMode(c, 'auto', '自动战斗')
+          })
+        )
+        .then(
+          L('hold').executes(function (c) {
+            return setMode(c, 'hold', '全员停手')
+          })
+        )
+        .then(
+          L('push').executes(function (c) {
+            return setMode(c, 'push', '推进（扩大索敌）')
+          })
+        )
+        .then(
+          L('guard').executes(function (c) {
+            return setMode(c, 'guard', '护卫（贴身）')
+          })
+        )
+        .then(
+          L('retreat').executes(function (c) {
+            return setMode(c, 'retreat', '撤退（回身边停手）')
+          })
+        )
+        .then(
+          L('burst').executes(function (c) {
+            burst(c.source.playerOrException)
+            return 1
+          })
+        )
+        .then(
+          L('focus').executes(function (c) {
+            var p = c.source.playerOrException
+            var t = focusTarget(p)
+            if (!t) {
+              p.tell('§e没有瞄准到目标：把准星对准 40 格内的敌人再输入 /mksq focus。')
+              return 0
+            }
+            p.persistentData.putString('mkSqMode', 'focus')
+            p.persistentData.putString('mkSqFocus', String(t.uuid))
+            p.tell('§b小队指令：集火 ' + t.getDisplayName().getString())
+            return 1
+          })
+        )
+    )
+  })
+
+  global.mkComboHooks = { hurt: hurt, death: death }
+})()
