@@ -16,6 +16,11 @@ param(
 
 $ErrorActionPreference = 'Continue'
 
+# PowerShell 5.1 默认可能不走 TLS 1.2/1.3，GitHub 与镜像都会握手失败。
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 -bor [Net.SecurityProtocolType]::Tls
+} catch { }
+
 if (-not $Root) { $Root = $PSScriptRoot }
 $Root = (Resolve-Path $Root).Path
 
@@ -27,28 +32,69 @@ function Get-Sha256([string]$path) {
     return (Get-FileHash -Path $path -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
 }
 
-function Download-File([string]$url, [string]$dest) {
+# GitHub 直连在国内经常被阻断，这里准备几个镜像前缀做容错（空串＝直连）。
+$MirrorBase = @(
+    '',
+    'https://gh-proxy.com/',
+    'https://ghfast.top/',
+    'https://hk.gh-proxy.com/'
+)
+
+function Get-MirrorOrder([string]$preferred) {
+    $list = New-Object System.Collections.ArrayList
+    if ($preferred) { [void]$list.Add($preferred) }
+    foreach ($m in $MirrorBase) { if ($m -ne $preferred) { [void]$list.Add($m) } }
+    return $list
+}
+
+function Get-CurlPath {
+    $c = Join-Path $env:SystemRoot 'System32\curl.exe'
+    if (Test-Path $c) { return $c }
+    return 'curl.exe'
+}
+
+# .NET 的 TLS 栈在本机对 github 常报「基础连接已经关闭」，curl.exe 反而正常，所以优先用 curl。
+function Get-TextViaCurl([string]$url) {
+    try {
+        $c = Get-CurlPath
+        $out = & $c -sS -L --max-time 30 $url 2>$null
+        if ($LASTEXITCODE -eq 0 -and $out) { return ([string]::Join("`n", @($out))) }
+    } catch { }
+    return $null
+}
+
+function Download-File([string]$url, [string]$dest, [string]$preferred = '') {
     if (Test-Path $dest) { Remove-Item $dest -Force -ErrorAction SilentlyContinue }
-    $ok = $false
     if ($url -notmatch '^https?://') {
         if (Test-Path $url) { Copy-Item $url $dest -Force; return (Test-Path $dest) }
         return $false
     }
-    try {
-        Import-Module BitsTransfer -ErrorAction Stop
-        Start-BitsTransfer -Source $url -Destination $dest -ErrorAction Stop
-        $ok = Test-Path $dest
-    } catch { $ok = $false }
-    if (-not $ok) {
+    foreach ($pfx in Get-MirrorOrder $preferred) {
+        $u = $pfx + $url
+        if ($pfx) { Say ("  镜像源：" + $pfx) 'DarkGray' }
+        # 1) curl.exe（最可靠）
+        try {
+            $c = Get-CurlPath
+            & $c -sS -L --max-time 300 --retry 1 -o $dest $u 2>$null | Out-Null
+            if ((Test-Path $dest) -and (Get-Item $dest).Length -gt 0) { return $true }
+        } catch { }
+        # 2) BITS
+        try {
+            Import-Module BitsTransfer -ErrorAction Stop
+            Start-BitsTransfer -Source $u -Destination $dest -ErrorAction Stop
+            if ((Test-Path $dest) -and (Get-Item $dest).Length -gt 0) { return $true }
+        } catch { }
+        # 3) Invoke-WebRequest
         try {
             $old = $ProgressPreference
             $ProgressPreference = 'SilentlyContinue'
-            Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing -TimeoutSec 300 -ErrorAction Stop
+            Invoke-WebRequest -Uri $u -OutFile $dest -UseBasicParsing -TimeoutSec 300 -ErrorAction Stop
             $ProgressPreference = $old
-            $ok = Test-Path $dest
-        } catch { $ok = $false }
+            if ((Test-Path $dest) -and (Get-Item $dest).Length -gt 0) { return $true }
+        } catch { $ProgressPreference = $old }
+        Start-Sleep -Milliseconds 500
     }
-    return $ok
+    return $false
 }
 
 Say '=============================================' 'Cyan'
@@ -63,24 +109,45 @@ foreach ($name in @('update-build.txt', 'installed-build.txt')) {
 }
 Say ("本机版本：" + $(if ($localBuild) { $localBuild } else { '（未记录，视为旧版本）' }))
 
-# ---------- 取清单 ----------
+# ---------- 取清单（直连失败自动换镜像） ----------
 $manifestText = $null
-try {
-    if ($ManifestUrl -match '^https?://') {
-        $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add('User-Agent', 'mc-anime-check-update')
-        $wc.Encoding = [System.Text.Encoding]::UTF8
-        $manifestText = $wc.DownloadString($ManifestUrl)
-    } elseif (Test-Path $ManifestUrl) {
-        $manifestText = [System.IO.File]::ReadAllText($ManifestUrl, [System.Text.Encoding]::UTF8)
+$usedMirror = ''
+if ($ManifestUrl -match '^https?://') {
+    # GitHub 的 Release 下载链接会被 CDN / 镜像缓存几分钟，加个时间戳强制取最新的清单。
+    $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $fetchUrl = $ManifestUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + $stamp
+    foreach ($pfx in Get-MirrorOrder '') {
+        $u = $pfx + $fetchUrl
+        $manifestText = Get-TextViaCurl $u
+        if ($manifestText) { $usedMirror = $pfx; break }
+        for ($attempt = 0; $attempt -lt 2; $attempt++) {
+            try {
+                $oldP = $ProgressPreference
+                $ProgressPreference = 'SilentlyContinue'
+                $resp = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 25 -ErrorAction Stop
+                $ProgressPreference = $oldP
+                $manifestText = [string]$resp.Content
+                if ($manifestText) { $usedMirror = $pfx; break }
+            } catch {
+                $ProgressPreference = $oldP
+                try {
+                    $wc = New-Object System.Net.WebClient
+                    $wc.Headers.Add('User-Agent', 'mc-anime-check-update')
+                    $wc.Encoding = [System.Text.Encoding]::UTF8
+                    $manifestText = $wc.DownloadString($u)
+                    if ($manifestText) { $usedMirror = $pfx; break }
+                } catch { Start-Sleep -Milliseconds 400 }
+            }
+        }
+        if ($manifestText) { break }
     }
-} catch {
-    Say '无法连接更新服务器（可能网络受限），跳过本次更新。' 'Yellow'
-    exit 0
+    if ($manifestText -and $usedMirror) { Say ("（已通过镜像取到清单：" + $usedMirror + "）") 'DarkGray' }
+} elseif (Test-Path $ManifestUrl) {
+    $manifestText = [System.IO.File]::ReadAllText($ManifestUrl, [System.Text.Encoding]::UTF8)
 }
 
 if (-not $manifestText) {
-    Say '没有取到更新清单，跳过。' 'Yellow'
+    Say '无法连接更新服务器（GitHub 直连和镜像都不通），跳过本次更新。' 'Yellow'
     exit 0
 }
 
@@ -134,8 +201,8 @@ if ($ManifestUrl -match '^https?://') {
 }
 $tmpZip = Join-Path $env:TEMP ('mc-anime-patch-' + $manifest.build + '.zip')
 Say ("下载：" + $manifest.patch)
-if (-not (Download-File $patchUrl $tmpZip)) {
-    Say '下载失败（网络受限？）。可稍后重试，或找朋友直接拷补丁包。' 'Red'
+if (-not (Download-File $patchUrl $tmpZip $usedMirror)) {
+    Say '下载失败（GitHub 直连和镜像都不通）。可稍后重试，或让朋友直接把补丁包发给你。' 'Red'
     exit 0
 }
 
