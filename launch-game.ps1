@@ -11,6 +11,15 @@ if (-not (Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Forc
 $env:TMP  = $tmpDir
 $env:TEMP = $tmpDir
 
+# ---- 启动前检查更新（好友包自动生效；不想检查就在 bat 里 set MC_NO_UPDATE=1）----
+if ($env:MC_NO_UPDATE -ne '1' -and (Test-Path (Join-Path $root 'check-update.ps1'))) {
+    try {
+        & (Join-Path $root 'check-update.ps1') -Root $root
+    } catch {
+        Write-Host ('[更新检查] 跳过：' + $_.Exception.Message) -ForegroundColor DarkYellow
+    }
+}
+
 $natives  = Join-Path $mc 'natives'
 $forgeVer = '1.20.1-forge-47.4.29'
 
