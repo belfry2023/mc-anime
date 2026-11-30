@@ -7,12 +7,12 @@
   function train(m, now) {
     var d = m.persistentData,
       r = global.mkSquad.roles.magic
-    if (d.getInt('mkBladeRevision') !== 2) {
+    if (d.getInt('mkBladeRevision') !== 3) {
       m.getAttribute(attributes.ATTACK_DAMAGE).setBaseValue(r.atk)
       m.getAttribute(attributes.MOVEMENT_SPEED).setBaseValue(r.speed)
       var speed = m.getAttribute(attributes.ATTACK_SPEED)
-      if (speed) speed.setBaseValue(8)
-      d.putInt('mkBladeRevision', 2)
+      if (speed) speed.setBaseValue(5)
+      d.putInt('mkBladeRevision', 3)
     }
     if (!skills || now < d.getLong('mkNextLesson')) return
     var patch = global.mkFightPatch(m)

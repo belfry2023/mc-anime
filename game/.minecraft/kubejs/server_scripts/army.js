@@ -8,23 +8,38 @@
   var UUID = Java.loadClass('java.util.UUID')
   var Tasks = Java.loadClass('com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager')
   var Stats = Java.loadClass('cn.blockforge.touhou_little_maid_personality.emotion.MaidStatsStore')
+  var Ench = Java.loadClass('net.minecraft.world.item.enchantment.Enchantments')
+  // 数值基准（平衡版）：以「一名穿满下界合金、拿附魔武器的毕业玩家」为上限，
+  // 女仆≈玩家的 1.5~2 倍耐久、攻击与玩家同级，靠机制（枪械/法术/饰品）取胜而不是靠面板碾压。
+  // 玩家参考值：生命 20、基础攻 1+武器≈11~13、护甲 20、韧性 12、移速 0.1。
+  // 女仆的护甲/韧性不再直接写到属性上，而是靠身上那套下界合金装备本身提供，避免叠成「30 点满甲+12 韧性」。
   var roles = {
-    saint: { name: '圣女', model: 'geckolib:winefox_saint', hp: 840, atk: 42, speed: 0.32, task: 'idle' },
-    star: { name: '斯塔·柏', model: 'geckolib:sta', hp: 720, atk: 36, speed: 0.36, task: 'gun_attack' },
+    // 圣女：辅助/法杖位，血厚一点但输出很低
+    saint: { name: '圣女', model: 'geckolib:winefox_saint', hp: 36, atk: 3, speed: 0.28, armor: 0, tough: 0, kb: 0.35, task: 'idle' },
+    // 斯塔·柏：枪手，血量偏低，主要靠枪
+    star: { name: '斯塔·柏', model: 'geckolib:sta', hp: 30, atk: 2, speed: 0.3, armor: 0, tough: 0, kb: 0.3, task: 'gun_attack' },
+    // 纸板狐：枪手，更脆更快
     fox: {
       name: '新春纸板狐',
       model: 'geckolib:zhiban_new_year',
-      hp: 640,
-      atk: 32,
-      speed: 0.38,
+      hp: 28,
+      atk: 2,
+      speed: 0.31,
+      armor: 0,
+      tough: 0,
+      kb: 0.3,
       task: 'gun_attack'
     },
+    // 魔法女仆：近战位，唯一有像样平A的，压到与毕业玩家同档
     magic: {
       name: '魔法女仆',
       model: 'geckolib:winefox_magical',
-      hp: 1024,
-      atk: 320,
-      speed: 0.68,
+      hp: 40,
+      atk: 3,
+      speed: 0.33,
+      armor: 0,
+      tough: 0,
+      kb: 0.35,
       task: 'attack'
     }
   }
@@ -87,10 +102,18 @@
         Item.of('epicfight:netherite_tachi', {
           Unbreakable: true,
           display: { Name: '{"text":"神器太刀·断潮","color":"gold","italic":false}' },
-          Enchantments: [{ id: 'minecraft:sharpness', lvl: 5 }]
+          Enchantments: [{ id: 'minecraft:sharpness', lvl: 2 }]
         })
       )
     }
+  }
+  // 旧版 /mkarmy 给过永久无限时间的满级增益（抗性 V = 免伤），这里统一清掉，只清我们自己发的那批。
+  var LEGACY_EFFECTS = ['regeneration', 'resistance', 'absorption', 'health_boost', 'strength', 'speed']
+  function stripLegacy(m) {
+    LEGACY_EFFECTS.forEach((id) => {
+      var effect = m.getEffect('minecraft:' + id)
+      if (effect && effect.isInfiniteDuration() && effect.getAmplifier() >= 4) m.removeEffect('minecraft:' + id)
+    })
   }
   function safeSpot(e, near, radius, offset) {
     var level = near.level
@@ -135,12 +158,16 @@
     m.addTag('mk_' + key)
     m.addTag('mk_role_' + key)
     d.putString('mkRole', key)
+    stripLegacy(m)
     m.getAttribute(A.MAX_HEALTH).setBaseValue(r.hp)
     m.getAttribute(A.ATTACK_DAMAGE).setBaseValue(r.atk)
     m.getAttribute(A.MOVEMENT_SPEED).setBaseValue(r.speed)
-    m.getAttribute(A.ARMOR).setBaseValue(24)
-    m.getAttribute(A.ARMOR_TOUGHNESS).setBaseValue(12)
-    m.getAttribute(A.KNOCKBACK_RESISTANCE).setBaseValue(0.85)
+    m.getAttribute(A.ARMOR).setBaseValue(r.armor || 0)
+    m.getAttribute(A.ARMOR_TOUGHNESS).setBaseValue(r.tough || 0)
+    m.getAttribute(A.KNOCKBACK_RESISTANCE).setBaseValue(r.kb || 0)
+    // 装备提供的护甲是「加算修正」，属性基准置 0 后总护甲就是这身下界合金本身的 20 点，
+    // 不再出现「属性 24 + 装备 20」叠到上限、还有 12 韧性免伤的怪物。
+    m.setHealth(Math.min(m.health, r.hp))
     m.setTask(Tasks.findTask('touhou_little_maid:' + r.task).orElseThrow())
     d.putInt('mkEnergy', key === 'saint' ? 120 : key === 'star' ? 240 : 0)
     if (fresh) {
@@ -168,18 +195,18 @@
         ;['GunId', 'GunCurrentAmmoCount', 'HasBulletInBarrel', 'GunFireMode'].forEach(k => extras.remove(k))
         stockGun = extras.isEmpty()
       }
+      // 旧版发的那把「神器太刀·断潮」是锋利 5，这次统一换回锋利 2（玩家自己换的武器不动）。
+      var starterTachi =
+        String(hand.id) === 'epicfight:netherite_tachi' &&
+        hand.getHoverName().getString().indexOf('断潮') >= 0 &&
+        hand.getEnchantmentLevel(Ench.SHARPNESS) > 2
       if (
         hand.isEmpty() ||
+        starterTachi ||
         ((key === 'saint' || key === 'magic') && basicSword) ||
         ((key === 'star' || key === 'fox') && stockGun)
       )
         equip(m, key)
-        // Only strip the permanent blanket effects granted by the old /mkarmy.
-      ;['regeneration', 'resistance', 'absorption', 'health_boost', 'strength', 'speed'].forEach(id => {
-        var effect = m.getEffect('minecraft:' + id)
-        if (effect && effect.isInfiniteDuration() && effect.getAmplifier() === 5)
-          m.removeEffect('minecraft:' + id)
-      })
     }
     maxBond(m)
     m.setHealth(m.getMaxHealth())
@@ -250,6 +277,28 @@
       )
     })
   }
+  // 手动把四名队员重新套一遍平衡数值，并把被旧版撑起来的面板压回去。
+  function rebalance(p) {
+    var touched = 0
+    Object.keys(roles).forEach((key) => {
+      var r = roles[key],
+        m = get(p, key)
+      if (!m) {
+        p.tell('§7' + r.name + ' · 不在本维度或未加载，靠近后重试')
+        return
+      }
+      var oldHp = Math.ceil(m.maxHealth)
+      var oldAtk = Math.round(m.getAttribute(A.ATTACK_DAMAGE).getValue() * 10) / 10
+      setup(m, key, false)
+      var newHp = Math.ceil(m.maxHealth)
+      var newAtk = Math.round(m.getAttribute(A.ATTACK_DAMAGE).getValue() * 10) / 10
+      p.tell(
+        '§a' + r.name + ' §7生命 ' + oldHp + ' → §f' + newHp + ' §7攻击 ' + oldAtk + ' → §f' + newAtk
+      )
+      touched++
+    })
+    if (touched) p.tell('§b已按平衡数值重置 ' + touched + ' 名队员（护甲改由身上装备提供）。')
+  }
   global.mkSquad = {
     roles: roles,
     roster: roster,
@@ -261,10 +310,41 @@
     ensure: ensure,
     maxBond: maxBond,
     rifle: rifle,
-    inspect: inspect
+    inspect: inspect,
+    rebalance: rebalance
   }
+  // 旧存档里的女仆在 /mkarmy 重跑之前会一直带着旧面板，这里每 10 秒兜一次底：
+  // 清掉旧版发的无限抗性/力量，并把面板拉回当前平衡值。
+  ServerEvents.tick((e) => {
+    var server = e.server
+    if (!server || server.tickCount % 200 !== 0) return
+    server.players.forEach((p) => {
+      Object.keys(roles).forEach((key) => {
+        var m = get(p, key)
+        if (!m) return
+        stripLegacy(m)
+        var r = roles[key]
+        var inst = m.getAttribute(A.MAX_HEALTH)
+        if (Math.abs(inst.getBaseValue() - r.hp) > 0.01) {
+          inst.setBaseValue(r.hp)
+          m.getAttribute(A.ATTACK_DAMAGE).setBaseValue(r.atk)
+          m.getAttribute(A.MOVEMENT_SPEED).setBaseValue(r.speed)
+          m.getAttribute(A.ARMOR).setBaseValue(r.armor || 0)
+          m.getAttribute(A.ARMOR_TOUGHNESS).setBaseValue(r.tough || 0)
+          m.getAttribute(A.KNOCKBACK_RESISTANCE).setBaseValue(r.kb || 0)
+          if (m.health > r.hp) m.setHealth(r.hp)
+        }
+      })
+    })
+  })
   ServerEvents.commandRegistry(e => {
     e.register(e.commands.literal('mkarmy').executes(c => (ensure(c.source.playerOrException) ? 1 : 0)))
+    e.register(
+      e.commands.literal('mkbalance').executes(c => {
+        rebalance(c.source.playerOrException)
+        return 1
+      })
+    )
     e.register(
       e.commands.literal('mkcheck').executes(c => {
         inspect(c.source.playerOrException)

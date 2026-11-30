@@ -179,9 +179,9 @@
     e.persistentData.putString('mkSpirit', kind)
     e.persistentData.putString('mkSaint', String(saint.uuid))
     e.persistentData.putString('mkOwner', s.ownerOf(saint))
-    e.getAttribute(A.MAX_HEALTH).setBaseValue(kind === 'wheel' ? 720 : 480)
+    e.getAttribute(A.MAX_HEALTH).setBaseValue(kind === 'wheel' ? 160 : 120)
     var attack = e.getAttribute(A.ATTACK_DAMAGE)
-    if (attack) attack.setBaseValue(kind === 'wheel' ? 86 : 36)
+    if (attack) attack.setBaseValue(kind === 'wheel' ? 20 : 12)
     e.setItemSlot(Slots.MAINHAND, Item.of(kind === 'wheel' ? 'minecraft:netherite_sword' : 'touhou_little_maid_spell:star_shadow_staff'))
     try { e.setPickup(false) } catch (errPick) {}
     e.setHealth(old ? e.maxHealth * old.health / old.maxHealth : e.maxHealth)
