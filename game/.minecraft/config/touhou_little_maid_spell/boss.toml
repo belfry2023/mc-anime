@@ -35,7 +35,7 @@
 	#两次有效受击的最短间隔，单位 tick；包含法术和真伤，0 表示不限制
 	#Minimum ticks between effective hits, including spells and true damage; 0 disables it.
 	#Range: 0 ~ 200
-	winefoxHitIntervalTicks = 6
+	winefoxHitIntervalTicks = 0
 	#女仆及其召唤物对酒狐造成的伤害倍率，叠加在全局承伤倍率上
 	#Damage dealt by maids and their summons to Winefox, on top of her global damage multiplier.
 	#Range: 0.0 ~ 1.0
@@ -50,10 +50,10 @@
 	winefoxPhaseTwoDamageMultiplier = 0.8
 	#开启后逐次记录酒狐受伤、减伤与拦截结果到日志；排查结束后建议关闭
 	#Log Winefox incoming damage, reductions and blocked hits at INFO level for diagnostics.
-	winefoxDamageDebugLogging = false
+	winefoxDamageDebugLogging = true
 	#是否启用星之魔女二阶段自适应减伤
 	#Whether adaptive damage reduction is enabled in phase two.
-	winefoxAdaptiveDamageEnabled = true
+	winefoxAdaptiveDamageEnabled = false
 	#自适应减伤目标 DPS，占酒狐最大生命的比例（每秒）
 	#Target DPS as a fraction of Winefox max health per second.
 	#Range: 1.0E-4 ~ 10.0

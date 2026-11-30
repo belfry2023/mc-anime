@@ -122,3 +122,20 @@ tools/playit/
 
 game/.minecraft/ops.json
 /username.txt
+
+tmp_pages/
+tmp_*.html
+/game/PCL2*.exe
+
+tmp_*.txt
+tmp_*.ps1
+tmp_*.py
+/tools/联机-Tailscale/
+
+# ---------- 本地反编译/取证临时产物（不传） ----------
+/tmp_spelljar/
+/tmp_tacz/
+/tmp_*.py
+/tmp_*.ps1
+/tmp_*.txt
+/tmp_*.html
