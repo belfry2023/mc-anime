@@ -63,6 +63,33 @@ function Get-TextViaCurl([string]$url) {
     return $null
 }
 
+function Get-TextViaOther([string]$url) {
+    try {
+        $oldP = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'
+        $resp = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        $ProgressPreference = $oldP
+        if ($resp.Content) { return [string]$resp.Content }
+    } catch { $ProgressPreference = $oldP }
+    try {
+        $wc = New-Object System.Net.WebClient
+        $wc.Headers.Add('User-Agent', 'mc-anime-check-update')
+        $wc.Encoding = [System.Text.Encoding]::UTF8
+        return $wc.DownloadString($url)
+    } catch { }
+    return $null
+}
+
+# 镜像偶尔会回一页 HTML（加载中/错误页），把正文里第一个 { 到最后一个 } 抠出来再解析。
+function ConvertTo-Manifest([string]$txt) {
+    if (-not $txt) { return $null }
+    $i = $txt.IndexOf('{')
+    $j = $txt.LastIndexOf('}')
+    if ($i -lt 0 -or $j -le $i) { return $null }
+    $s = $txt.Substring($i, $j - $i + 1)
+    try { return ($s | ConvertFrom-Json) } catch { return $null }
+}
+
 function Download-File([string]$url, [string]$dest, [string]$preferred = '') {
     if (Test-Path $dest) { Remove-Item $dest -Force -ErrorAction SilentlyContinue }
     if ($url -notmatch '^https?://') {
@@ -109,54 +136,39 @@ foreach ($name in @('update-build.txt', 'installed-build.txt')) {
 }
 Say ("本机版本：" + $(if ($localBuild) { $localBuild } else { '（未记录，视为旧版本）' }))
 
-# ---------- 取清单（直连失败自动换镜像） ----------
-$manifestText = $null
+# ---------- 取清单（直连失败自动换镜像；拿到非 JSON 内容也算失败，换下一个源重试） ----------
+$manifest = $null
 $usedMirror = ''
 if ($ManifestUrl -match '^https?://') {
-    # GitHub 的 Release 下载链接会被 CDN / 镜像缓存几分钟，加个时间戳强制取最新的清单。
     $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    # GitHub 的 Release 下载链接会被 CDN / 镜像缓存几分钟，加时间戳强制取最新清单。
     $fetchUrl = $ManifestUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + $stamp
     foreach ($pfx in Get-MirrorOrder '') {
         $u = $pfx + $fetchUrl
-        $manifestText = Get-TextViaCurl $u
-        if ($manifestText) { $usedMirror = $pfx; break }
         for ($attempt = 0; $attempt -lt 2; $attempt++) {
-            try {
-                $oldP = $ProgressPreference
-                $ProgressPreference = 'SilentlyContinue'
-                $resp = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 25 -ErrorAction Stop
-                $ProgressPreference = $oldP
-                $manifestText = [string]$resp.Content
-                if ($manifestText) { $usedMirror = $pfx; break }
-            } catch {
-                $ProgressPreference = $oldP
-                try {
-                    $wc = New-Object System.Net.WebClient
-                    $wc.Headers.Add('User-Agent', 'mc-anime-check-update')
-                    $wc.Encoding = [System.Text.Encoding]::UTF8
-                    $manifestText = $wc.DownloadString($u)
-                    if ($manifestText) { $usedMirror = $pfx; break }
-                } catch { Start-Sleep -Milliseconds 400 }
+            foreach ($txt in @((Get-TextViaCurl $u), (Get-TextViaOther $u))) {
+                $obj = ConvertTo-Manifest $txt
+                if ($obj -and $obj.build) {
+                    $manifest = $obj
+                    $usedMirror = $pfx
+                    break
+                }
             }
+            if ($manifest) { break }
+            Start-Sleep -Milliseconds 700
         }
-        if ($manifestText) { break }
+        if ($manifest) { break }
     }
-    if ($manifestText -and $usedMirror) { Say ("（已通过镜像取到清单：" + $usedMirror + "）") 'DarkGray' }
+    if ($manifest -and $usedMirror) { Say ("（已通过镜像取到清单：" + $usedMirror + "）") 'DarkGray' }
 } elseif (Test-Path $ManifestUrl) {
-    $manifestText = [System.IO.File]::ReadAllText($ManifestUrl, [System.Text.Encoding]::UTF8)
+    $manifest = ConvertTo-Manifest ([System.IO.File]::ReadAllText($ManifestUrl, [System.Text.Encoding]::UTF8))
 }
 
-if (-not $manifestText) {
-    Say '无法连接更新服务器（GitHub 直连和镜像都不通），跳过本次更新。' 'Yellow'
+if (-not $manifest) {
+    Say '无法连接更新服务器（GitHub 直连和镜像都没拿到有效清单），跳过本次更新。' 'Yellow'
+    Say '可以稍后重试，或双击「检查更新.bat」。' 'Yellow'
     exit 0
 }
-
-try { $manifest = $manifestText | ConvertFrom-Json } catch {
-    Say '更新清单格式异常，跳过。' 'Yellow'
-    exit 0
-}
-
-if (-not $manifest.build) { Say '更新清单缺少版本号，跳过。' 'Yellow'; exit 0 }
 
 if (-not $Force -and $localBuild -eq $manifest.build) {
     Say ("已是最新版本（" + $manifest.build + "）") 'Green'
