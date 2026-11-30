@@ -498,6 +498,23 @@
 
   ServerEvents.commandRegistry(function (event) {
     var L = event.commands.literal
+
+    // 任何命令里的异常都打印出来，而不是让 MC 只显示「试图执行该命令时出现意外错误」
+    function guard(tag, fn) {
+      return function (c) {
+        try {
+          return fn(c)
+        } catch (err) {
+          try {
+            var p = c.source.player
+            if (p) p.tell('§c[MKSQ] ' + tag + ' 出错：' + err)
+          } catch (e0) {}
+          console.error('[MKSQ] ' + tag + ' 出错: ' + err + ' | ' + (err && err.stack ? err.stack : ''))
+          return 0
+        }
+      }
+    }
+
     function setMode(c, md, text) {
       var p = c.source.playerOrException
       p.persistentData.putString('mkSqMode', md)
@@ -505,90 +522,82 @@
       p.tell('§b小队指令：' + text)
       return 1
     }
+
     var node = L('mksq')
-      .executes(function (c) {
-        status(c.source.playerOrException)
-        return 1
-      })
-      .then(
-        L('keys').executes(function (c) {
-          return keyHelp(c.source.playerOrException)
-        })
-      )
-      .then(
-        L('auto').executes(function (c) {
-          return setMode(c, 'auto', '自动战斗')
-        })
-      )
-      .then(
-        L('hold').executes(function (c) {
-          return setMode(c, 'hold', '全员停手')
-        })
-      )
-      .then(
-        L('push').executes(function (c) {
-          return setMode(c, 'push', '推进（扩大索敌）')
-        })
-      )
-      .then(
-        L('guard').executes(function (c) {
-          return setMode(c, 'guard', '护卫（贴身）')
-        })
-      )
-      .then(
-        L('retreat').executes(function (c) {
-          return setMode(c, 'retreat', '撤退（回身边停手）')
-        })
-      )
-      .then(
-        L('burst').executes(function (c) {
-          burst(c.source.playerOrException)
+      .executes(
+        guard('status', function (c) {
+          status(c.source.playerOrException)
           return 1
         })
       )
+      .then(L('keys').executes(guard('keys', function (c) { return keyHelp(c.source.playerOrException) })))
+      .then(L('auto').executes(guard('auto', function (c) { return setMode(c, 'auto', '自动战斗') })))
+      .then(L('hold').executes(guard('hold', function (c) { return setMode(c, 'hold', '全员停手') })))
+      .then(L('push').executes(guard('push', function (c) { return setMode(c, 'push', '推进（扩大索敌）') })))
+      .then(L('guard').executes(guard('guard', function (c) { return setMode(c, 'guard', '护卫（贴身）') })))
+      .then(L('retreat').executes(guard('retreat', function (c) { return setMode(c, 'retreat', '撤退（回身边停手）') })))
       .then(
-        L('focus').executes(function (c) {
-          var p = c.source.playerOrException
-          var t = focusTarget(p)
-          if (!t) {
-            p.tell('§e没有瞄准到目标：把准星对准 40 格内的敌人再输入 /mksq focus。')
-            return 0
-          }
-          p.persistentData.putString('mkSqMode', 'focus')
-          p.persistentData.putString('mkSqFocus', String(t.uuid))
-          p.tell('§b小队指令：集火 ' + t.getDisplayName().getString())
-          return 1
-        })
+        L('burst').executes(
+          guard('burst', function (c) {
+            var n = burst(c.source.playerOrException)
+            return n > 0 ? 1 : 0
+          })
+        )
       )
+      .then(
+        L('focus').executes(
+          guard('focus', function (c) {
+            var p = c.source.playerOrException
+            var t = focusTarget(p)
+            if (!t) {
+              p.tell('§e没有瞄准到目标：把准星对准 40 格内的敌人再输入 /mksq focus。')
+              return 0
+            }
+            p.persistentData.putString('mkSqMode', 'focus')
+            p.persistentData.putString('mkSqFocus', String(t.uuid))
+            p.tell('§b小队指令：集火 ' + t.getDisplayName().getString())
+            return 1
+          })
+        )
+      )
+
     var ultNode = L('ult')
     var skillNode = L('skill')
     ;['saint', 'star', 'fox', 'magic'].forEach(function (key) {
       ultNode.then(
-        L(key).executes(function (c) {
-          return castUlt(key, c.source.playerOrException)
-        })
+        L(key).executes(
+          guard('ult ' + key, function (c) {
+            return castUlt(key, c.source.playerOrException)
+          })
+        )
       )
       skillNode.then(
-        L(key).executes(function (c) {
-          return castSkill(key, c.source.playerOrException)
-        })
+        L(key).executes(
+          guard('skill ' + key, function (c) {
+            return castSkill(key, c.source.playerOrException)
+          })
+        )
       )
     })
     ultNode.then(
-      L('all').executes(function (c) {
-        return burst(c.source.playerOrException) > 0 ? 1 : 0
-      })
+      L('all').executes(
+        guard('ult all', function (c) {
+          return burst(c.source.playerOrException) > 0 ? 1 : 0
+        })
+      )
     )
     skillNode.then(
-      L('all').executes(function (c) {
-        var p = c.source.playerOrException
-        var n = 0
-        ;['saint', 'star', 'fox', 'magic'].forEach(function (key) {
-          if (castSkill(key, p)) n++
+      L('all').executes(
+        guard('skill all', function (c) {
+          var p = c.source.playerOrException
+          var n = 0
+          ;['saint', 'star', 'fox', 'magic'].forEach(function (key) {
+            if (castSkill(key, p)) n++
+          })
+          if (!n) p.tell('§7全队技能都没放出来（冷却/不在身边/没目标）。')
+          return n
         })
-        if (!n) p.tell('§7全队技能都没放出来（冷却/不在身边/没目标）。')
-        return n
-      })
+      )
     )
     node.then(ultNode)
     node.then(skillNode)

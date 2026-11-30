@@ -1,18 +1,18 @@
-// 女仆小队快捷键：统一的「发命令 + 去重」出口（客户端）
-// 两条输入路径都会调它：
-//   1) startup_scripts/squad_keys.js ← KeyMapping（MC 原生按键队列）
-//   2) 本文件的 InputEvent$Key 监听（兜底，直接读 GLFW 键码）
-// 120ms 内同一条命令只发一次，所以两条路径同时命中也不会重复放大招。
+// 女仆小队快捷键：统一的「发命令 + 去重」出口（客户端，唯一输入路径）
+// startup_scripts/squad_keys.js 只负责把按键注册进「控制」界面（占位/可改键），
+// 真正的触发全部走这里的 InputEvent$Key：它带 GLFW 原始修饰键，Shift 判定可靠。
+// 300ms 内同一条命令只发一次，避免按键长按的系统连发导致重复放大招。
 global.mkSquadSend = function (cmd) {
   try {
     var now = Date.now()
-    if (global.mkSquadLastCmd === cmd && now - (global.mkSquadLastAt || 0) < 120) return false
+    if (global.mkSquadLastCmd === cmd && now - (global.mkSquadLastAt || 0) < 300) return false
     global.mkSquadLastCmd = cmd
     global.mkSquadLastAt = now
 
     var MC = Java.loadClass('net.minecraft.client.Minecraft')
     var mc = MC.getInstance()
     if (!mc || !mc.player) return false
+    console.info('[MKSQ] send ' + cmd)
     try {
       mc.player.connection.sendCommand(cmd)
     } catch (e1) {
@@ -35,7 +35,7 @@ global.mkSquadSend = function (cmd) {
 }
 
 // Forge 1.20.1 只有 InputEvent$Key（没有 $Key$Pre），且不可取消；
-// 这里只做「事件 → 命令」的兜底转发，与别的模组的抢键由启动器自动清理 options.txt 解决。
+// 这里只做「事件 → 命令」的转发，与别的模组抢键由启动器自动清理 options.txt 解决。
 global.mkSquadKey = function (event) {
   try {
     var get = function (prop, m) {
@@ -57,7 +57,8 @@ global.mkSquadKey = function (event) {
     var mc = MC.getInstance()
     if (!mc || !mc.player || mc.screen != null) return false
 
-    var shift = (mods & 1) !== 0
+    // GLFW 修饰位：SHIFT=1, CONTROL=2, ALT=4, SUPER=8
+    var shift = ((mods | 0) & 1) !== 0
     var cmd = null
     switch (key) {
       case 321: cmd = shift ? 'mksq skill saint' : 'mksq ult saint'; break
