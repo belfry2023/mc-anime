@@ -22,7 +22,14 @@
     try {
       var st = Stats.get(m)
       var v = (st.loyalty + st.mood + st.closeness + st.obsession) / 4
-      return Math.max(0, Math.min(30, Math.round(v * 0.3)))
+      var mul = 1
+      try {
+        mul = Number(m.persistentData.getDouble('mkProgBondMul'))
+        if (!mul || isNaN(mul) || mul < 1 || mul > 2) mul = 1
+      } catch (err2) {
+        mul = 1
+      }
+      return Math.max(0, Math.min(40, Math.round(v * 0.3 * mul)))
     } catch (err) {
       return 0
     }
@@ -163,6 +170,124 @@
     if (p) p.tell('§b大招 · 居合·断潮')
     return true
   }
+  // ===== 单个女仆：大招 / 技能（给快捷键用） =====
+  function label(key) {
+    return names[key] || key
+  }
+  function maidOf(p, key) {
+    try {
+      return s.get(p, key)
+    } catch (err) {
+      return null
+    }
+  }
+  function ultCdMul(p) {
+    var mul = 1
+    try {
+      mul = Number(p.persistentData.getDouble('mkUltMul'))
+    } catch (err) {
+      mul = 1
+    }
+    if (!mul || isNaN(mul) || mul < 0.4 || mul > 1) return 1
+    return mul
+  }
+  function miss(key, p, range) {
+    p.tell('§7' + label(key) + '：' + range + '没有目标。')
+    return 0
+  }
+  function castUlt(key, p) {
+    var m = maidOf(p, key)
+    if (!m) {
+      p.tell('§7' + label(key) + '不在身边。')
+      return 0
+    }
+    var d = m.persistentData,
+      t = clock(m)
+    if (d.getLong('mkUltAt') > t) {
+      p.tell('§7' + label(key) + ' 大招冷却中：还剩 ' + Math.ceil((d.getLong('mkUltAt') - t) / 20) + ' 秒。')
+      return 0
+    }
+    if (d.getLong('mkDownEnd') > t || m.tags.contains('mk_down')) {
+      p.tell('§7' + label(key) + ' 正在倒地，先用 Shift 靠近救她。')
+      return 0
+    }
+    var ok = false
+    if (key === 'saint') ok = ultSaint(m, p)
+    else if (key === 'star') ok = ultStar(m, p) > 0
+    else if (key === 'fox') ok = ultFox(m, p)
+    else if (key === 'magic') ok = ultMagic(m, p)
+    if (!ok) {
+      var why =
+        key === 'saint'
+          ? '没有 boss，且 14 格内敌人不足 5 个'
+          : key === 'star'
+            ? '前方 26 格扇形内没有目标'
+            : key === 'magic'
+              ? '12 格内没有目标'
+              : '未知原因'
+      p.tell('§e' + label(key) + ' 大招没有生效：' + why + '。')
+      return 0
+    }
+    d.putLong('mkUltAt', t + Math.round(ULT[key] * ultCdMul(p)))
+    return 1
+  }
+  function castSkill(key, p) {
+    var m = maidOf(p, key)
+    if (!m) {
+      p.tell('§7' + label(key) + '不在身边。')
+      return 0
+    }
+    var d = m.persistentData,
+      t = clock(m)
+    if (d.getLong('mkSkillAt') > t) {
+      p.tell('§7' + label(key) + ' 技能冷却中：还剩 ' + Math.ceil((d.getLong('mkSkillAt') - t) / 20) + ' 秒。')
+      return 0
+    }
+    if (d.getLong('mkDownEnd') > t || m.tags.contains('mk_down')) {
+      p.tell('§7' + label(key) + ' 正在倒地。')
+      return 0
+    }
+    d.putLong('mkSkillAt', t + 30)
+    if (key === 'saint') {
+      var a = j.nearest(m, 36, false)
+      if (!a) return miss(key, p, '36 格内')
+      var dmgS = m.getAttributeValue(A.ATTACK_DAMAGE) * 6
+      fx.dot(m.level, 'SWEEP_ATTACK', fx.center(a), 5, 0.4)
+      m.swing('main_hand')
+      j.hit(m, a, dmgS, 'ranged')
+      p.tell('§d圣女 · 解　目标 ' + a.getDisplayName().getString())
+      return 1
+    }
+    if (key === 'star') {
+      var b = j.nearest(m, 40, false)
+      if (!b) return miss(key, p, '40 格内')
+      m.swing('main_hand')
+      j.hit(m, b, 40, 'ranged')
+      j.area(m, b.x, b.y, b.z, 4).forEach(function (e) {
+        if (e !== b && j.hostile(m, e)) j.hit(m, e, 15, 'ranged')
+      })
+      fx.dot(m.level, 'ELECTRIC_SPARK', fx.center(b), 14, 0.6)
+      p.tell('§b斯塔·柏 · 苍赫连击　目标 ' + b.getDisplayName().getString())
+      return 1
+    }
+    if (key === 'fox') {
+      d.putLong('mkBarrageEnd', t + 24)
+      d.putLong('mkBarrageAt', t)
+      p.tell('§6纸板狐 · 压制射击（1.2 秒）')
+      return 1
+    }
+    var c = j.nearest(m, 12, false)
+    if (!c) return miss(key, p, '12 格内')
+    var spot = s.safeSpot(m, c, 2)
+    if (spot) m.teleportTo(spot[0], spot[1], spot[2])
+    var base = m.getAttributeValue(A.ATTACK_DAMAGE) * 3
+    fx.play(m, 'cleave', fx.center(c), p)
+    m.swing('main_hand')
+    j.hit(m, c, base, 'blade')
+    p.tell('§b魔法女仆 · 居合突　目标 ' + c.getDisplayName().getString())
+    return 1
+  }
+
   function burst(p) {
     var fired = 0
     list(p).forEach(function (pair) {
@@ -177,7 +302,7 @@
       else if (key === 'fox') ok = ultFox(m, p)
       else if (key === 'magic') ok = ultMagic(m, p)
       if (ok) {
-        d.putLong('mkUltAt', t + ULT[key])
+        d.putLong('mkUltAt', t + Math.round(ULT[key] * ultCdMul(p)))
         fired++
       }
     })
@@ -275,6 +400,14 @@
     }
   }
 
+  function keyHelp(p) {
+    p.tell('§b女仆小队快捷键（右侧小键盘）')
+    p.tell('§7大招：KP1 圣女 · KP2 斯塔 · KP3 狐狸 · KP4 魔法')
+    p.tell('§7技能：Shift + 上面四个键（KP1~KP4）')
+    p.tell('§7指挥：KP5 集火 · KP6 全队合击 · KP7 停手 · KP8 自动 · KP9 护卫 · KP0 撤退')
+    p.tell('§7面板：KP小数点（.）')
+    return 1
+  }
   function status(p) {
     var md = mode(p)
     var label = { auto: '自动', hold: '停手', push: '推进', focus: '集火', guard: '护卫', retreat: '撤退' }
@@ -290,6 +423,7 @@
         m = pair[1],
         d = m.persistentData
       var cd = Math.max(0, Math.ceil((d.getLong('mkUltAt') - t) / 20))
+      var scd = Math.max(0, Math.ceil((d.getLong('mkSkillAt') - t) / 20))
       p.tell(
         '§7' +
           names[key] +
@@ -301,6 +435,8 @@
           bondPct(m) +
           '% · 大招' +
           (cd > 0 ? '冷却 ' + cd + 's' : '§a就绪') +
+          ' · 技能' +
+          (scd > 0 ? '冷却 ' + scd + 's' : '§a就绪') +
           (m.tags.contains('mk_down') ? ' §c倒地' : '')
       )
     })
@@ -323,7 +459,17 @@
     return best
   }
 
-  global.mkSq = { gate: gate, execute: execute, burst: burst, status: status, bondPct: bondPct }
+  global.mkSq = {
+    gate: gate,
+    execute: execute,
+    burst: burst,
+    status: status,
+    bondPct: bondPct,
+    castUlt: castUlt,
+    castSkill: castSkill,
+    ultCdMul: ultCdMul,
+    label: label
+  }
 
   ServerEvents.tick(function (ev) {
     var server = ev.server
@@ -359,58 +505,94 @@
       p.tell('§b小队指令：' + text)
       return 1
     }
-    event.register(
-      L('mksq')
-        .executes(function (c) {
-          status(c.source.playerOrException)
+    var node = L('mksq')
+      .executes(function (c) {
+        status(c.source.playerOrException)
+        return 1
+      })
+      .then(
+        L('keys').executes(function (c) {
+          return keyHelp(c.source.playerOrException)
+        })
+      )
+      .then(
+        L('auto').executes(function (c) {
+          return setMode(c, 'auto', '自动战斗')
+        })
+      )
+      .then(
+        L('hold').executes(function (c) {
+          return setMode(c, 'hold', '全员停手')
+        })
+      )
+      .then(
+        L('push').executes(function (c) {
+          return setMode(c, 'push', '推进（扩大索敌）')
+        })
+      )
+      .then(
+        L('guard').executes(function (c) {
+          return setMode(c, 'guard', '护卫（贴身）')
+        })
+      )
+      .then(
+        L('retreat').executes(function (c) {
+          return setMode(c, 'retreat', '撤退（回身边停手）')
+        })
+      )
+      .then(
+        L('burst').executes(function (c) {
+          burst(c.source.playerOrException)
           return 1
         })
-        .then(
-          L('auto').executes(function (c) {
-            return setMode(c, 'auto', '自动战斗')
-          })
-        )
-        .then(
-          L('hold').executes(function (c) {
-            return setMode(c, 'hold', '全员停手')
-          })
-        )
-        .then(
-          L('push').executes(function (c) {
-            return setMode(c, 'push', '推进（扩大索敌）')
-          })
-        )
-        .then(
-          L('guard').executes(function (c) {
-            return setMode(c, 'guard', '护卫（贴身）')
-          })
-        )
-        .then(
-          L('retreat').executes(function (c) {
-            return setMode(c, 'retreat', '撤退（回身边停手）')
-          })
-        )
-        .then(
-          L('burst').executes(function (c) {
-            burst(c.source.playerOrException)
-            return 1
-          })
-        )
-        .then(
-          L('focus').executes(function (c) {
-            var p = c.source.playerOrException
-            var t = focusTarget(p)
-            if (!t) {
-              p.tell('§e没有瞄准到目标：把准星对准 40 格内的敌人再输入 /mksq focus。')
-              return 0
-            }
-            p.persistentData.putString('mkSqMode', 'focus')
-            p.persistentData.putString('mkSqFocus', String(t.uuid))
-            p.tell('§b小队指令：集火 ' + t.getDisplayName().getString())
-            return 1
-          })
-        )
+      )
+      .then(
+        L('focus').executes(function (c) {
+          var p = c.source.playerOrException
+          var t = focusTarget(p)
+          if (!t) {
+            p.tell('§e没有瞄准到目标：把准星对准 40 格内的敌人再输入 /mksq focus。')
+            return 0
+          }
+          p.persistentData.putString('mkSqMode', 'focus')
+          p.persistentData.putString('mkSqFocus', String(t.uuid))
+          p.tell('§b小队指令：集火 ' + t.getDisplayName().getString())
+          return 1
+        })
+      )
+    var ultNode = L('ult')
+    var skillNode = L('skill')
+    ;['saint', 'star', 'fox', 'magic'].forEach(function (key) {
+      ultNode.then(
+        L(key).executes(function (c) {
+          return castUlt(key, c.source.playerOrException)
+        })
+      )
+      skillNode.then(
+        L(key).executes(function (c) {
+          return castSkill(key, c.source.playerOrException)
+        })
+      )
+    })
+    ultNode.then(
+      L('all').executes(function (c) {
+        return burst(c.source.playerOrException) > 0 ? 1 : 0
+      })
     )
+    skillNode.then(
+      L('all').executes(function (c) {
+        var p = c.source.playerOrException
+        var n = 0
+        ;['saint', 'star', 'fox', 'magic'].forEach(function (key) {
+          if (castSkill(key, p)) n++
+        })
+        if (!n) p.tell('§7全队技能都没放出来（冷却/不在身边/没目标）。')
+        return n
+      })
+    )
+    node.then(ultNode)
+    node.then(skillNode)
+    event.register(node)
   })
 
   global.mkComboHooks = { hurt: hurt, death: death }

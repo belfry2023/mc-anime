@@ -119,6 +119,7 @@
       mul = team.roleOf(m) === 'saint' && phase(m) ? 2 : 1
     if (d.getLong('mkLinkEnd') > time(m)) mul *= 1.4
     mul *= 1 + d.getInt('mkBondPct') / 100
+    mul *= 1 + d.getInt('mkProgAtk') / 100
     return v * mul
   }
   function hit(m, e, amount, id) {
