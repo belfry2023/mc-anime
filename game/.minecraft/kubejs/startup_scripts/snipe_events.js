@@ -30,12 +30,9 @@ if (Platform.isClientEnvironment()) {
   })
 
   // ── 女仆小队小键盘（client_scripts/squad_key_input.js 实现） ───────
-  ForgeEvents.onEvent('net.minecraftforge.client.event.InputEvent$Key$Pre', event => {
-    if (typeof global.mkSquadKey !== 'function') return
-    try {
-      if (global.mkSquadKey(event)) event.setCanceled(true)
-    } catch (err) {
-      console.warn('[MKSQ] 按键转发失败: ' + err)
-    }
+  // 注意：Forge 1.20.1 只有 InputEvent$Key（没有 $Key$Pre），且该事件不可取消，
+  // 所以这里只做转发；与 CustomNPCs/SexMod 的抢键靠 tools\解绑场景快捷键.bat 清理。
+  ForgeEvents.onEvent('net.minecraftforge.client.event.InputEvent$Key', event => {
+    if (typeof global.mkSquadKey === 'function') global.mkSquadKey(event)
   })
 }
