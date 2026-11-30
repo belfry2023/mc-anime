@@ -139,3 +139,5 @@ tmp_*.py
 /tmp_*.ps1
 /tmp_*.txt
 /tmp_*.html
+/tools/dry_dust2.out.txt
+/tools/dry_*.out.txt
