@@ -324,15 +324,23 @@
         if (!m) return
         stripLegacy(m)
         var r = roles[key]
+        var hpMul = 1
+        try {
+          hpMul = Number(m.persistentData.getDouble('mkProgHpMul'))
+          if (!hpMul || isNaN(hpMul) || hpMul < 1 || hpMul > 2) hpMul = 1
+        } catch (err) {
+          hpMul = 1
+        }
+        var targetHp = r.hp * hpMul
         var inst = m.getAttribute(A.MAX_HEALTH)
-        if (Math.abs(inst.getBaseValue() - r.hp) > 0.01) {
-          inst.setBaseValue(r.hp)
+        if (Math.abs(inst.getBaseValue() - targetHp) > 0.01) {
+          inst.setBaseValue(targetHp)
           m.getAttribute(A.ATTACK_DAMAGE).setBaseValue(r.atk)
           m.getAttribute(A.MOVEMENT_SPEED).setBaseValue(r.speed)
           m.getAttribute(A.ARMOR).setBaseValue(r.armor || 0)
           m.getAttribute(A.ARMOR_TOUGHNESS).setBaseValue(r.tough || 0)
           m.getAttribute(A.KNOCKBACK_RESISTANCE).setBaseValue(r.kb || 0)
-          if (m.health > r.hp) m.setHealth(r.hp)
+          if (m.health > targetHp) m.setHealth(targetHp)
         }
       })
     })

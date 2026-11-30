@@ -810,92 +810,131 @@
       }
     }
 
-    try {
-      event.register(
-        C.literal('mkwave')
-          .executes(function (ctx) {
+    // 先试带参数版本；若这个 KubeJS 版本没暴露 Commands.argument，就退回纯 literal 版本，
+    // 保证 /mkwave start（默认 10 波）永远可用。
+    function registerWave(withArgs) {
+      var startNode = C.literal('start').executes(function (ctx) {
+        var p = pl(ctx)
+        return p ? startWave(p, 10, false) : 0
+      })
+      if (withArgs) {
+        startNode = startNode.then(
+          C.argument('waves', IntArg.integer(1, 200)).executes(function (ctx) {
+            var p = pl(ctx)
+            if (!p) return 0
+            return startWave(p, intArg(ctx, 'waves'), false)
+          })
+        )
+      }
+      var root = C.literal('mkwave')
+        .executes(function (ctx) {
+          var p = pl(ctx)
+          return p ? statusOf(ctx.source.server, p) : 0
+        })
+        .then(startNode)
+        .then(
+          C.literal('endless').executes(function (ctx) {
+            var p = pl(ctx)
+            return p ? startWave(p, 0, true) : 0
+          })
+        )
+        .then(
+          C.literal('stop').executes(function (ctx) {
+            var p = pl(ctx)
+            if (!p) return 0
+            return stopWave(ctx.source.server, p)
+          })
+        )
+        .then(
+          C.literal('status').executes(function (ctx) {
             var p = pl(ctx)
             return p ? statusOf(ctx.source.server, p) : 0
           })
-          .then(
-            C.literal('start')
-              .executes(function (ctx) {
-                var p = pl(ctx)
-                return p ? startWave(p, 10, false) : 0
-              })
-              .then(
-                C.argument('waves', IntArg.integer(1, 200)).executes(function (ctx) {
-                  var p = pl(ctx)
-                  if (!p) return 0
-                  return startWave(p, intArg(ctx, 'waves'), false)
-                })
-              )
-          )
-          .then(
-            C.literal('endless').executes(function (ctx) {
-              var p = pl(ctx)
-              return p ? startWave(p, 0, true) : 0
-            })
-          )
-          .then(
-            C.literal('stop').executes(function (ctx) {
-              var p = pl(ctx)
-              if (!p) return 0
-              return stopWave(ctx.source.server, p)
-            })
-          )
-          .then(
-            C.literal('status').executes(function (ctx) {
-              var p = pl(ctx)
-              return p ? statusOf(ctx.source.server, p) : 0
-            })
-          )
-      )
+        )
+      event.register(root)
+    }
+    try {
+      registerWave(true)
     } catch (err) {
-      console.info('[MKWAVE] /mkwave 命令注册失败: ' + err)
+      console.info('[MKWAVE] 带参数的 /mkwave 注册失败，退回无参数版本: ' + err)
+      try {
+        registerWave(false)
+      } catch (err2) {
+        console.info('[MKWAVE] /mkwave 注册失败: ' + err2)
+      }
     }
 
-    try {
-      event.register(
-        C.literal('mkprog')
-          .executes(function (ctx) {
+    function registerProg(withArgs) {
+      var root = C.literal('mkprog').executes(function (ctx) {
+        var p = pl(ctx)
+        if (!p) return 0
+        progPanel(p)
+        return 1
+      })
+      var up = C.literal('up')
+      if (withArgs) {
+        up = up.then(
+          C.argument('node', StrArg.word()).executes(function (ctx) {
             var p = pl(ctx)
             if (!p) return 0
-            progPanel(p)
-            return 1
+            return progUp(p, strArg(ctx, 'node'))
           })
-          .then(
-            C.literal('up').then(
-              C.argument('node', StrArg.word()).executes(function (ctx) {
-                var p = pl(ctx)
-                if (!p) return 0
-                return progUp(p, strArg(ctx, 'node'))
-              })
-            )
+        )
+      } else {
+        // 退回版：每个节点一个 literal，/mkprog up fury 照样能用
+        NODE_IDS.forEach(function (id) {
+          up = up.then(
+            C.literal(id).executes(function (ctx) {
+              var p = pl(ctx)
+              return p ? progUp(p, id) : 0
+            })
           )
-          .then(
-            C.literal('add').then(
-              C.argument('amount', IntArg.integer(1, 100000)).executes(function (ctx) {
-                var p = pl(ctx)
-                if (!p) return 0
-                var n = intArg(ctx, 'amount')
-                progAdd(p, n)
-                p.tell('§a调试：咒力 +' + n + ' §7→ 现有 §e' + progPoints(p) + '§7。')
-                return 1
-              })
-            )
-          )
-          .then(
-            C.literal('reset').executes(function (ctx) {
+        })
+      }
+      root = root.then(up)
+      if (withArgs) {
+        root = root.then(
+          C.literal('add').then(
+            C.argument('amount', IntArg.integer(1, 100000)).executes(function (ctx) {
               var p = pl(ctx)
               if (!p) return 0
-              progReset(p)
+              var n = intArg(ctx, 'amount')
+              progAdd(p, n)
+              p.tell('§a调试：咒力 +' + n + ' §7→ 现有 §e' + progPoints(p) + '§7。')
               return 1
             })
           )
+        )
+      } else {
+        root = root.then(
+          C.literal('add').executes(function (ctx) {
+            var p = pl(ctx)
+            if (!p) return 0
+            progAdd(p, 100)
+            p.tell('§a调试：咒力 +100 §7→ 现有 §e' + progPoints(p) + '§7。')
+            return 1
+          })
+        )
+      }
+      root = root.then(
+        C.literal('reset').executes(function (ctx) {
+          var p = pl(ctx)
+          if (!p) return 0
+          progReset(p)
+          return 1
+        })
       )
+      event.register(root)
+    }
+    try {
+      registerProg(true)
     } catch (err) {
-      console.info('[MKPROG] /mkprog 命令注册失败: ' + err)
+      console.info('[MKPROG] 带参数的 /mkprog 注册失败，退回字面量版本: ' + err)
+      try {
+        registerProg(false)
+      } catch (err2) {
+        console.info('[MKPROG] /mkprog 注册失败: ' + err2)
+      }
     }
   })
 })()

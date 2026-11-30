@@ -20,7 +20,17 @@
   })
   var effects = global.mkFX
   var costs = { dismantle: 6, cleave: 14, blue: 35, red: 45, purple: 80, blink: 12 }
-  var capacity = (m) => (team.roleOf(m) === 'star' ? 240 : phase(m) ? 240 : 120)
+  var capacity = (m) => {
+    var base = team.roleOf(m) === 'star' ? 240 : phase(m) ? 240 : 120
+    try {
+      var own = m.getOwner()
+      if (own) {
+        var mul = Number(own.persistentData.getDouble('mkProgFlowMul'))
+        if (mul > 1 && mul <= 3) base = Math.round(base * mul)
+      }
+    } catch (err) {}
+    return base
+  }
   function phase(m) {
     return m.persistentData.getBoolean('mkPhase2')
   }
@@ -376,6 +386,13 @@
     if (!active(m) || (role !== 'saint' && role !== 'star') || locked(m)) return false
     var saint = role === 'saint',
       duration = saint ? 160 : 240
+    try {
+      var own = m.getOwner()
+      if (own) {
+        var sec = Number(own.persistentData.getDouble('mkProgDomainSec'))
+        if (sec > 0 && sec <= 2) duration += Math.round(sec * 20)
+      }
+    } catch (err) {}
     if (
       String(m.level.dimension) === global.mkScenes.realm ||
       (!saint && !m.server.getLevel(global.mkScenes.realm))
