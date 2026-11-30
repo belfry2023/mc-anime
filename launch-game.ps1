@@ -20,6 +20,33 @@ if ($env:MC_NO_UPDATE -ne '1' -and (Test-Path (Join-Path $root 'check-update.ps1
     }
 }
 
+# ---- 启动前清理和小键盘键位冲突的第三方快捷键（改的是游戏没运行时的那份 options.txt）----
+try {
+    $opt = Join-Path $mc 'options.txt'
+    if (Test-Path $opt) {
+        $lines = [System.IO.File]::ReadAllLines($opt, [System.Text.Encoding]::UTF8)
+        $out = New-Object System.Collections.Generic.List[string]
+        $changed = $false
+        foreach ($l in $lines) {
+            if ($l -match '^key_Scene') {
+                $out.Add(($l -replace ':(key\..*)$', ':key.keyboard.unknown')); $changed = $true; continue
+            }
+            if ($l -match '^key_key\.mc_anime\.') { $changed = $true; continue }
+            if ($l -match '^key_key\.sexmod\.customize:key\.keyboard\.keypad\.5$') {
+                $out.Add('key_key.sexmod.customize:key.keyboard.keypad.5:CONTROL'); $changed = $true; continue
+            }
+            $out.Add($l)
+        }
+        if ($changed) {
+            Copy-Item $opt ($opt + '.bak') -Force
+            [System.IO.File]::WriteAllLines($opt, $out, (New-Object System.Text.UTF8Encoding($false)))
+            Write-Host '[键位] 已清理 CustomNPCs 场景键 / SexMod 小键盘冲突。' -ForegroundColor DarkGray
+        }
+    }
+} catch {
+    Write-Host ('[键位] 跳过：' + $_.Exception.Message) -ForegroundColor DarkYellow
+}
+
 $natives  = Join-Path $mc 'natives'
 $forgeVer = '1.20.1-forge-47.4.29'
 
