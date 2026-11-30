@@ -28,4 +28,14 @@ if (Platform.isClientEnvironment()) {
   ForgeEvents.onEvent('net.minecraftforge.event.TickEvent$ClientTickEvent', event => {
     if (typeof global.mkTaczClientTick === 'function') global.mkTaczClientTick(event)
   })
+
+  // ── 女仆小队小键盘（client_scripts/squad_key_input.js 实现） ───────
+  ForgeEvents.onEvent('net.minecraftforge.client.event.InputEvent$Key$Pre', event => {
+    if (typeof global.mkSquadKey !== 'function') return
+    try {
+      if (global.mkSquadKey(event)) event.setCanceled(true)
+    } catch (err) {
+      console.warn('[MKSQ] 按键转发失败: ' + err)
+    }
+  })
 }
