@@ -38,7 +38,7 @@ if (-not $Base) {
 
 $baseSha = (& git rev-parse $Base).Trim()
 $headSha = (& git rev-parse HEAD).Trim()
-$build = Get-Date -Format 'yyyyMMdd.HHmm'
+$build = Get-Date -Format 'yyyyMMdd.HHmmss'
 Write-Host ("HEAD = " + $headSha.Substring(0, 7) + "   版本号 = " + $build)
 
 # 只收客户端/服务端真正会用到的东西，避免把 tools、docs、tmp 打进补丁
@@ -163,8 +163,13 @@ $relApi = "https://api.github.com/repos/$Repo/releases/tags/$Tag"
 $headers = @{ Authorization = "token $token"; 'User-Agent' = 'mc-anime-update' }
 $rel = Invoke-RestMethod -Uri $relApi -Headers $headers -TimeoutSec 40
 
+function Get-Release {
+    return Invoke-RestMethod -Uri $relApi -Headers $headers -TimeoutSec 40
+}
+
 function Remove-Asset([string]$name) {
-    $hit = $rel.assets | Where-Object { $_.name -eq $name }
+    $fresh = Get-Release
+    $hit = $fresh.assets | Where-Object { $_.name -eq $name }
     foreach ($a in @($hit)) {
         if ($a) {
             Invoke-RestMethod -Method Delete -Uri ("https://api.github.com/repos/$Repo/releases/assets/" + $a.id) -Headers $headers -TimeoutSec 40 | Out-Null
@@ -175,14 +180,34 @@ function Remove-Asset([string]$name) {
 
 function Upload-Asset([string]$path, [string]$name, [string]$type) {
     $url = "https://uploads.github.com/repos/$Repo/releases/" + $rel.id + "/assets?name=" + [uri]::EscapeDataString($name)
-    & curl.exe -sS -o NUL -w "%{http_code}" -X POST -H ("Authorization: token " + $token) -H ("Content-Type: " + $type) --data-binary "@$path" $url | Out-Null
-    Write-Host ("已上传：" + $name) -ForegroundColor Green
+    $code = & curl.exe -sS -o NUL -w "%{http_code}" -X POST -H ("Authorization: token " + $token) -H ("Content-Type: " + $type) --data-binary "@$path" $url
+    $code = ($code | Out-String).Trim()
+    if ($code -notmatch '^2\d\d$') {
+        throw ("上传失败：" + $name + "  HTTP " + $code + "（同名资产可能已存在）")
+    }
+    Write-Host ("已上传：" + $name + "  HTTP " + $code) -ForegroundColor Green
 }
 
-# 清单固定名字（客户端只认它），补丁按版本名保留
+# 清单固定名字（客户端只认它），补丁按版本名保留；
+# 同名补丁（同一分钟重复发布）要先删掉，否则 GitHub 会 422 而 curl 不会报错。
 Remove-Asset 'mc-anime-update.json'
+Remove-Asset $zipName
 Upload-Asset $zipPath $zipName 'application/zip'
 Upload-Asset $manifestPath 'mc-anime-update.json' 'application/json'
+
+# 上传后核对，避免「清单与补丁对不上 → 校验失败，已放弃更新」
+$check = Get-Release
+$remoteZip = $check.assets | Where-Object { $_.name -eq $zipName } | Select-Object -First 1
+$remoteJson = $check.assets | Where-Object { $_.name -eq 'mc-anime-update.json' } | Select-Object -First 1
+if (-not $remoteZip) { throw '核对失败：Release 上没有补丁资产' }
+if (-not $remoteJson) { throw '核对失败：Release 上没有清单资产' }
+if ([int64]$remoteZip.size -ne [int64]$patchBytes) {
+    throw ("核对失败：补丁大小不一致（远端 " + $remoteZip.size + " / 本地 " + $patchBytes + "）")
+}
+if ([int64]$remoteJson.size -ne [int64](Get-Item $manifestPath).Length) {
+    throw ("核对失败：清单大小不一致（远端 " + $remoteJson.size + " / 本地 " + (Get-Item $manifestPath).Length + "）")
+}
+Write-Host ("上传核对通过：补丁 " + $remoteZip.size + " 字节 / 清单 " + $remoteJson.size + " 字节") -ForegroundColor Cyan
 
 # 写回基线，下一次只算增量
 [System.IO.File]::WriteAllText((Join-Path $here 'update-base.txt'), $headSha, (New-Object System.Text.UTF8Encoding($false)))
