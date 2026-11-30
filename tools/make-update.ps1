@@ -54,7 +54,8 @@ $allowed = @(
     '^check-update\.ps1$',
     '^[^/]+\.bat$',
     '^README\.md$',
-    '^MODS\.md$'
+    '^MODS\.md$',
+    '^[^/]+\.md$'
 )
 
 $lines = & git diff --name-status $baseSha $headSha
