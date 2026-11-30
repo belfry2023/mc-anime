@@ -25,8 +25,14 @@ Set-Location $root
 Write-Host '=== mc-anime 增量更新打包 ===' -ForegroundColor Cyan
 
 if (-not $Base) {
+    # 优先读固定锚点 update-anchor.txt：所有补丁都从「上一个整包」开始算，
+    # 这样不管玩家落后多少个版本，一次更新就能补齐（不需要连续按很多次 y）。
+    $anchorFile = Join-Path $here 'update-anchor.txt'
     $baseFile = Join-Path $here 'update-base.txt'
-    if (Test-Path $baseFile) {
+    if (Test-Path $anchorFile) {
+        $Base = (Get-Content $anchorFile -Raw).Trim()
+        Write-Host ("基线（固定锚点 tools\update-anchor.txt，累积补丁）：" + $Base)
+    } elseif (Test-Path $baseFile) {
         $Base = (Get-Content $baseFile -Raw).Trim()
         Write-Host ("基线（来自 tools\update-base.txt）：" + $Base)
     } else {
@@ -135,6 +141,8 @@ $manifest = [ordered]@{
     build        = $build
     notes        = $Notes
     created      = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    cumulative   = $true          # 补丁从固定锚点算起，落后多少版都能一次补齐
+    anchor       = $baseSha
     base         = $baseSha
     head         = $headSha
     patch        = $zipName
