@@ -28,12 +28,26 @@ $Root = (Resolve-Path $Root).Path
 
 # 屏幕照常打印，同时把所有提示追加到 run-log.txt —— 窗口被关掉也还能事后查
 $script:mkLogPath = Join-Path $Root 'run-log.txt'
+
+# 共享写：允许别的进程（另一个启动器实例、游戏窗口）同时拥有这个文件句柄。
+# 直接用 Add-Content 会在文件被占用时抛「正由另一进程使用」，这里改 FileShare.ReadWrite。
+function Append-Shared([string]$path, [string]$text) {
+    if (-not $path) { return }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($text + "`r`n")
+    for ($i = 0; $i -lt 4; $i++) {
+        try {
+            $fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Append, [System.IO.FileAccess]::Write, [System.IO.FileShare]::ReadWrite)
+            try { $fs.Write($bytes, 0, $bytes.Length) } finally { $fs.Dispose() }
+            return
+        } catch {
+            Start-Sleep -Milliseconds 150
+        }
+    }
+}
+
 function Say([string]$text, [string]$color = 'Gray') {
     if (-not $Quiet) { Write-Host $text -ForegroundColor $color }
-    try {
-        $line = '[' + (Get-Date -Format 'HH:mm:ss') + '] ' + $text
-        Add-Content -Path $script:mkLogPath -Value $line -Encoding UTF8 -ErrorAction SilentlyContinue
-    } catch { }
+    Append-Shared $script:mkLogPath ('[' + (Get-Date -Format 'HH:mm:ss') + '] ' + $text)
 }
 
 function Get-Sha256([string]$path) {
@@ -235,9 +249,9 @@ if ($ManifestUrl -match '^https?://') {
     # 全部失败整轮再来一次（网络抖动很常见），仍失败才报错。
     for ($round = 1; $round -le 2 -and -not $manifest; $round++) {
         foreach ($pfx in (Get-MirrorOrder 'OSS')) {
-            $tries = $(if ($pfx -eq 'OSS') { 3 } else { 2 })
-            $tmo = $(if ($pfx -eq 'OSS') { 25 } else { 10 })
-            $cto = $(if ($pfx -eq 'OSS') { 15 } else { 8 })
+            $tries = $(if ($pfx -eq 'OSS') { 2 } else { 1 })
+            $tmo = $(if ($pfx -eq 'OSS') { 18 } else { 6 })
+            $cto = $(if ($pfx -eq 'OSS') { 12 } else { 5 })
             for ($attempt = 0; $attempt -lt $tries; $attempt++) {
                 $srcUrl = Get-SourceUrl $pfx $ManifestUrl
                 $u = $srcUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $round + '-' + $attempt
@@ -253,7 +267,7 @@ if ($ManifestUrl -match '^https?://') {
             if ($manifest) { break }
             if ($script:mkLogPath) {
                 $pfxLabel = $(if ($pfx) { $pfx } else { 'GitHub 直连' })
-                try { Add-Content -Path $script:mkLogPath -Value ('[' + (Get-Date -Format 'HH:mm:ss') + '] 清单源失败：' + $pfxLabel + '（第 ' + $round + ' 轮）') -Encoding UTF8 } catch { }
+                Append-Shared $script:mkLogPath ('[' + (Get-Date -Format 'HH:mm:ss') + '] 清单源失败：' + $pfxLabel + '（第 ' + $round + ' 轮）')
             }
         }
         if (-not $manifest -and $round -lt 2) { Start-Sleep -Seconds 2 }
@@ -380,7 +394,7 @@ if ($needPatch) {
                 }
                 [System.IO.File]::WriteAllText((Join-Path $Root 'update-build.txt'), [string]$manifest.build, (New-Object System.Text.UTF8Encoding($false)))
                 $logLine = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "  " + $localBuild + " -> " + $manifest.build + "  files=" + $fileCount + "  " + $notes
-                Add-Content -Path (Join-Path $Root 'update-log.txt') -Value $logLine -Encoding UTF8
+                Append-Shared (Join-Path $Root 'update-log.txt') $logLine
             }
             Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
         } else {
@@ -425,7 +439,7 @@ foreach ($mp in $modTasks) {
     if (-not (Test-Path $mpRoot)) { New-Item -ItemType Directory -Path $mpRoot -Force | Out-Null }
     $markerObj = [ordered]@{ id = [string]$mp.id; version = [string]$mp.version; at = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') }
     [System.IO.File]::WriteAllText((Join-Path $mpRoot ([string]$mp.id + '.json')), ($markerObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
-    Add-Content -Path (Join-Path $Root 'update-log.txt') -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "  modpack " + $mp.id + " -> " + $mp.version + "  " + $mpName) -Encoding UTF8
+    Append-Shared (Join-Path $Root 'update-log.txt') ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "  modpack " + $mp.id + " -> " + $mp.version + "  " + $mpName)
     Say ('  ' + $label + ' 已安装') 'Green'
     Remove-Item $mpZip -Force -ErrorAction SilentlyContinue
 }

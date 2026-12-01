@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$notes = '更新器加固：清单抓取给 OSS 25 秒（连接 15 秒）× 3 次，全部失败会整轮重试一次；日志记录每个源的失败，方便排障。'
+$notes = '更新器：修掉「run-log.txt 正由另一进程使用」的报错（改为共享句柄写日志），并收紧超时预算（正常 0.2 秒返回，最坏 108 秒自动重试）'
 
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-update.ps1') -Notes $notes -Upload
 if ($LASTEXITCODE -ne 0) { throw ('make-update 失败，退出码 ' + $LASTEXITCODE) }
