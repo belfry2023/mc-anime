@@ -101,10 +101,10 @@ function Get-CurlPath {
 }
 
 # .NET 的 TLS 栈在本机对 github 常报「基础连接已经关闭」，curl.exe 反而正常，所以优先用 curl。
-function Get-TextViaCurl([string]$url, [int]$TimeoutSec = 10) {
+function Get-TextViaCurl([string]$url, [int]$TimeoutSec = 10, [int]$ConnectSec = 8) {
     try {
         $c = Get-CurlPath
-        $out = & $c -sS -L --max-time $TimeoutSec --connect-timeout 8 $url 2>$null
+        $out = & $c -sS -L --max-time $TimeoutSec --connect-timeout $ConnectSec $url 2>$null
         if ($LASTEXITCODE -eq 0 -and $out) { return ([string]::Join("`n", @($out))) }
     } catch { }
     return $null
@@ -231,25 +231,34 @@ if ($ManifestUrl -match '^https?://') {
     $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     # GitHub 的 Release 下载链接会被 CDN / 镜像缓存几分钟，加时间戳强制取最新清单。
     $fetchUrl = $ManifestUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + $stamp
-    # 只用 curl：OSS 给 20 秒 + 3 次（首次握手可能慢），GitHub 直连/镜像每个 10 秒 2 次（国内必然超时，不能陪它干等）。
-    foreach ($pfx in (Get-MirrorOrder 'OSS')) {
-        $tries = $(if ($pfx -eq 'OSS') { 3 } else { 2 })
-        $tmo = $(if ($pfx -eq 'OSS') { 20 } else { 10 })
-        for ($attempt = 0; $attempt -lt $tries; $attempt++) {
-            $srcUrl = Get-SourceUrl $pfx $ManifestUrl
-            $u = $srcUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $attempt
-            $txt = Get-TextViaCurl $u $tmo
-            $obj = ConvertTo-Manifest $txt
-            if ($obj -and $obj.build) {
-                $manifest = $obj
-                $usedMirror = $pfx
-                break
+    # 只用 curl：OSS 给 25 秒 / 连接 15 秒 / 3 次（首次握手可能慢），GitHub 直连/镜像每个 10 秒 2 次。
+    # 全部失败整轮再来一次（网络抖动很常见），仍失败才报错。
+    for ($round = 1; $round -le 2 -and -not $manifest; $round++) {
+        foreach ($pfx in (Get-MirrorOrder 'OSS')) {
+            $tries = $(if ($pfx -eq 'OSS') { 3 } else { 2 })
+            $tmo = $(if ($pfx -eq 'OSS') { 25 } else { 10 })
+            $cto = $(if ($pfx -eq 'OSS') { 15 } else { 8 })
+            for ($attempt = 0; $attempt -lt $tries; $attempt++) {
+                $srcUrl = Get-SourceUrl $pfx $ManifestUrl
+                $u = $srcUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $round + '-' + $attempt
+                $txt = Get-TextViaCurl $u $tmo $cto
+                $obj = ConvertTo-Manifest $txt
+                if ($obj -and $obj.build) {
+                    $manifest = $obj
+                    $usedMirror = $pfx
+                    break
+                }
+                Start-Sleep -Milliseconds 400
             }
-            Start-Sleep -Milliseconds 400
+            if ($manifest) { break }
+            if ($script:mkLogPath) {
+                $pfxLabel = $(if ($pfx) { $pfx } else { 'GitHub 直连' })
+                try { Add-Content -Path $script:mkLogPath -Value ('[' + (Get-Date -Format 'HH:mm:ss') + '] 清单源失败：' + $pfxLabel + '（第 ' + $round + ' 轮）') -Encoding UTF8 } catch { }
+            }
         }
-        if ($manifest) { break }
-        Mark-BadMirror $pfx
+        if (-not $manifest -and $round -lt 2) { Start-Sleep -Seconds 2 }
     }
+    if (-not $manifest) { foreach ($pfx in (Get-MirrorOrder 'OSS')) { Mark-BadMirror $pfx } }
     if ($manifest) {
         if ($usedMirror -eq 'OSS') { $srcLabel = '阿里云 OSS' }
         elseif ($usedMirror) { $srcLabel = '镜像 ' + $usedMirror }
