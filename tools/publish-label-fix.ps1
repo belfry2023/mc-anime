@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$notes = '修复「双击后窗口一片空白/看不到任何输出」：启动游戏.bat、检查更新.bat 改为前台交互式（不再把输出重定向进 run-log.txt），窗口会显示中文横幅和「现在更新吗？(Y/N)」；检查网络.bat 跑完自动用记事本打开 net-log.txt。'
+$notes = '更新检查不再卡人：整轮最多等 25 秒；网络抖动时只打一行灰字「本次跳过更新，游戏可正常玩」（15 分钟内已确认最新则完全安静），并提示检查网络.bat。'
 
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-update.ps1') -Notes $notes -Upload
 if ($LASTEXITCODE -ne 0) { throw ('make-update 失败，退出码 ' + $LASTEXITCODE) }

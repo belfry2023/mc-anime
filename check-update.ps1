@@ -249,16 +249,21 @@ $manifest = $null
 $usedMirror = ''
 if ($ManifestUrl -match '^https?://') {
     $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    # 整轮检查最多 25 秒：家里网络抖动时不要卡着玩家开游戏
+    $deadline = (Get-Date).AddSeconds(25)
     # GitHub 的 Release 下载链接会被 CDN / 镜像缓存几分钟，加时间戳强制取最新清单。
     $fetchUrl = $ManifestUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + $stamp
     # 只用 curl：OSS 给 25 秒 / 连接 15 秒 / 3 次（首次握手可能慢），GitHub 直连/镜像每个 10 秒 2 次。
     # 全部失败整轮再来一次（网络抖动很常见），仍失败才报错。
     for ($round = 1; $round -le 2 -and -not $manifest; $round++) {
+        if ((Get-Date) -gt $deadline) { break }
         foreach ($pfx in (Get-MirrorOrder 'OSS')) {
+            if ((Get-Date) -gt $deadline) { break }
             $tries = $(if ($pfx -eq 'OSS') { 2 } else { 1 })
-            $tmo = $(if ($pfx -eq 'OSS') { 18 } else { 6 })
-            $cto = $(if ($pfx -eq 'OSS') { 12 } else { 5 })
+            $tmo = $(if ($pfx -eq 'OSS') { 10 } else { 6 })
+            $cto = $(if ($pfx -eq 'OSS') { 6 } else { 5 })
             for ($attempt = 0; $attempt -lt $tries; $attempt++) {
+                if ((Get-Date) -gt $deadline) { break }
                 $srcUrl = Get-SourceUrl $pfx $ManifestUrl
                 $u = $srcUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $round + '-' + $attempt
                 $txt = Get-TextViaCurl $u $tmo $cto
@@ -297,10 +302,32 @@ if ($ManifestUrl -match '^https?://') {
 }
 
 if (-not $manifest) {
-    Say '无法连接更新服务器（阿里云 OSS、GitHub 直连与镜像都没拿到有效清单），跳过本次更新。' 'Yellow'
-    Say '可以稍后重试，或双击「检查更新.bat」。' 'Yellow'
+    # 已经是最新（或 15 分钟内刚确认过最新）时，网络抖一下不该吓人，也不该卡着开游戏
+    $lastSeen = Join-Path $Root 'update-last-seen.txt'
+    $seenBuild = ''
+    $seenAge = 999
+    if (Test-Path $lastSeen) {
+        try {
+            $seenBuild = ((Get-Content $lastSeen -Raw) -split "`r?`n")[0].Trim()
+            $seenAge = ((Get-Date) - (Get-Item $lastSeen).LastWriteTime).TotalMinutes
+        } catch { }
+    }
+    if ($localBuild -and ($localBuild -eq $seenBuild) -and $seenAge -lt 15) {
+        Say '（网络暂时不通，15 分钟内已确认是最新版本，本次跳过更新检查）' 'DarkGray'
+    } else {
+        Say '【提示】现在连不上更新服务器（OSS / GitHub / 镜像都不通），本次跳过更新。' 'DarkGray'
+        Say '        原因多半是本机网络抖动、开着代理/VPN 或 Tailscale 未登录；游戏可以正常玩。' 'DarkGray'
+        Say '        想排查：双击「检查网络.bat」，会生成 net-log.txt。' 'DarkGray'
+    }
+    if ($script:mkLogPath) {
+        Append-Shared $script:mkLogPath ('[' + (Get-Date -Format 'HH:mm:ss') + '] 更新检查跳过（网络不通），本机版本=' + $localBuild + ' lastSeen=' + $seenBuild + ' 距上次确认=' + [int]$seenAge + ' 分钟')
+    }
     exit 0
 }
+# 成功拿到清单：记下 build 与时间，供下次网络抖动时判断「已是最新」
+try {
+    [System.IO.File]::WriteAllText((Join-Path $Root 'update-last-seen.txt'), [string]$manifest.build, (New-Object System.Text.UTF8Encoding($false)))
+} catch { }
 
 $notes = ''
 if ($manifest.notes) { $notes = [string]$manifest.notes }
