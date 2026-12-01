@@ -10,7 +10,7 @@
 # ============================================================
 param(
     [string]$Root = '',
-    [string]$ManifestUrl = 'https://github.com/belfry2023/mc-anime/releases/download/v1.0.0/mc-anime-update.json',
+    [string]$ManifestUrl = 'https://mc-anime.oss-cn-hangzhou.aliyuncs.com/mc-anime-update.json',
     [switch]$Force,
     [switch]$NoPrompt,
     [switch]$Quiet
@@ -45,15 +45,33 @@ function Format-MB([double]$bytes) {
     return ([math]::Round($bytes / 1KB, 1).ToString() + ' KB')
 }
 
-# GitHub 直连在国内经常被阻断，这里准备几个镜像前缀做容错（空串＝直连）。
-# 顺序很重要：国内直连 github 基本不通，所以镜像放最前面，直连垫底。
-# 实测 2026-12-01：gh-proxy.com 最快（<1s），hk.gh-proxy.com 可用（约 1.5s），ghfast.top / ghproxy.net / gh.llkk.cc 均已失效。
+# 更新源：国内优先走阿里云 OSS（直连、有进度、不用翻墙），OSS 挂了再回退 GitHub 镜像。
+# 'OSS' 是特殊标记：表示 https://mc-anime.oss-cn-hangzhou.aliyuncs.com 下的同名文件；
+# 其余是 GitHub 加速前缀（空串＝直连 github）。实测 2026-12-01：OSS 上传 12.8MB/s；
+# gh-proxy.com <1s、hk.gh-proxy.com ≈1.5s；ghfast.top / ghproxy.net / gh.llkk.cc 已失效。
+$OssRoot = 'https://mc-anime.oss-cn-hangzhou.aliyuncs.com'
+$GithubRoot = 'https://github.com/belfry2023/mc-anime/releases/download/v1.0.0'
 $MirrorBase = @(
+    'OSS',
     'https://gh-proxy.com/',
     'https://hk.gh-proxy.com/',
     '',
     'https://ghfast.top/'
 )
+
+# 把「源标记 + 文件名/完整 URL」翻译成真正要请求的地址。
+# OSS 源请求 OSS；GitHub 镜像源遇到 OSS 地址时自动换成同名的 GitHub 资产。
+function Get-SourceUrl([string]$pfx, [string]$url) {
+    $name = ($url -split '/')[-1]
+    if ($pfx -eq 'OSS') {
+        if ($url -like ($OssRoot + '/*')) { return $url }
+        return ($OssRoot + '/' + $name)
+    }
+    if ($url -like ($OssRoot + '/*')) {
+        return ($pfx + $GithubRoot + '/' + $name)
+    }
+    return ($pfx + $url)
+}
 
 # 本次运行中已经失败的镜像记下来，避免每个文件都白等一次超时。
 $script:mkBadMirrors = New-Object System.Collections.ArrayList
@@ -126,7 +144,7 @@ function Download-File([string]$url, [string]$dest, [string]$preferred = '') {
         return $false
     }
     foreach ($pfx in Get-MirrorOrder $preferred) {
-        $u = $pfx + $url
+        $u = Get-SourceUrl $pfx $url
         if ($pfx) { Say ("  镜像源：" + $pfx) 'DarkGray' }
         # 1) curl.exe（最可靠）
         try {
@@ -161,13 +179,15 @@ function Download-Big([string]$url, [string]$dest, [string]$preferred = '') {
         return $false
     }
     foreach ($pfx in Get-MirrorOrder $preferred) {
-        $u = $pfx + $url
+        $u = Get-SourceUrl $pfx $url
         if ($pfx) { Say ("  镜像源：" + $pfx) 'DarkGray' }
         try {
             $c = Get-CurlPath
-            # -C - 断点续传；--retry 3 网络抖动自动重试
-            & $c -sS -L --max-time 7200 --retry 3 --retry-delay 3 -C - -o $dest $u 2>$null | Out-Null
+            # -C - 断点续传；--progress-bar 让用户看得到进度；--speed-time/--speed-limit 让卡住的连接自动放弃并续传
+            # （旧版没有速度兜底：一旦镜像卡住就会一直挂着，看起来像"下载半小时没动"）
+            & $c -L --progress-bar --max-time 3600 --retry 2 --retry-delay 3 --speed-time 60 --speed-limit 10240 -C - -o $dest $u
             $code = $LASTEXITCODE
+            Write-Host ''
             if ((Test-Path $dest) -and (Get-Item $dest).Length -gt 0 -and ($code -eq 0 -or $code -eq 33)) { return $true }
         } catch { }
         Mark-BadMirror $pfx
@@ -214,7 +234,8 @@ if ($ManifestUrl -match '^https?://') {
     # 只用 curl、每次最多 10 秒：直连 github 那格子在国内必然超时，不能每个文件都陪它等 30 秒。
     foreach ($pfx in Get-MirrorOrder '') {
         for ($attempt = 0; $attempt -lt 2; $attempt++) {
-            $u = $pfx + $ManifestUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $attempt
+            $srcUrl = Get-SourceUrl $pfx $ManifestUrl
+            $u = $srcUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $attempt
             $txt = Get-TextViaCurl $u 10
             $obj = ConvertTo-Manifest $txt
             if ($obj -and $obj.build) {

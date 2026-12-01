@@ -146,3 +146,5 @@ tmp_*.py
 /downloads/
 game/.minecraft/config/.fcp_terms
 game/.minecraft/config/fcp-team-lock.json
+
+tools/oss-keys.local.ps1
