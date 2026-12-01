@@ -141,3 +141,8 @@ tmp_*.py
 /tmp_*.html
 /tools/dry_dust2.out.txt
 /tools/dry_*.out.txt
+
+# ---------- 下载的模组源包 / 运行期配置 ----------
+/downloads/
+game/.minecraft/config/.fcp_terms
+game/.minecraft/config/fcp-team-lock.json
