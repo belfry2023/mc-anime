@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$notes = '新增联网诊断（检查网络.bat：DNS/TCP/HTTP/清单解析逐项打卡）+ 清单 JSON 自检：发布端校验不过就自动清洗说明文字，避免出现「清单格式异常」；更新器遇到坏清单会在 run-log 写明是哪一步。'
+$notes = '修复「双击后窗口一片空白/看不到任何输出」：启动游戏.bat、检查更新.bat 改为前台交互式（不再把输出重定向进 run-log.txt），窗口会显示中文横幅和「现在更新吗？(Y/N)」；检查网络.bat 跑完自动用记事本打开 net-log.txt。'
 
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-update.ps1') -Notes $notes -Upload
 if ($LASTEXITCODE -ne 0) { throw ('make-update 失败，退出码 ' + $LASTEXITCODE) }
