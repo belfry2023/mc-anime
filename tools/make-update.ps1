@@ -151,8 +151,18 @@ $manifest = [ordered]@{
     files        = $files
     deleted      = @($deleted)
 }
+# 保留上一次清单里的「内容包（modpacks）」条目，否则每次发补丁都会把模组包登记洗掉
 $manifestPath = Join-Path $outDir 'mc-anime-update.json'
-$json = $manifest | ConvertTo-Json -Depth 6
+if (Test-Path $manifestPath) {
+    try {
+        $prev = [System.IO.File]::ReadAllText($manifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if ($prev.modpacks -and @($prev.modpacks).Count -gt 0) {
+            $manifest['modpacks'] = @($prev.modpacks)
+            Write-Host ('继承已有内容包登记：' + (@($prev.modpacks).Count) + ' 项')
+        }
+    } catch { }
+}
+$json = $manifest | ConvertTo-Json -Depth 8
 [System.IO.File]::WriteAllText($manifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("清单：" + $manifestPath)
 
