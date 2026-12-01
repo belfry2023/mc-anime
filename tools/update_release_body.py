@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """更新 GitHub Release 正文：加入国内镜像下载指引。"""
 import io, json, os, subprocess, sys
 
@@ -17,7 +17,7 @@ body = """## 下载（国内可直连，不需要翻墙）
 1. 解压 → 双击 `setup.exe` → 回答三个问题（装哪、昵称、内存）；
 2. 解压 → 双击 `启动游戏.bat`（手动解压路线）。
 
-校验：`sha256 = 59E068F0DED9C87E28AB825EB8F3812FEE2D499CC288D59D2E60749B5EB34939`
+校验：`sha256 = 8B33A79C7896E624077FD9C4B396CA95F2E31DEE9BCA95AD8B744AC0108A904F`
 
 ## 老用户
 

@@ -1,9 +1,11 @@
 ﻿# ============================================================
-#  check-update.ps1 —— 客户端：启动游戏前检查最新版本并增量更新
+#  check-update.ps1 —— 客户端：启动游戏前检查最新版本并自动更新
 #  由 launch-game.ps1 自动调用；也可以双击「检查更新.bat」手动跑。
 #  · 本机版本号记录在 update-build.txt
 #  · 远端清单：Release 资产 mc-anime-update.json
-#  · 更新内容：manifest.patch 指向的增量 zip（路径相对安装根目录）
+#  · manifest.patch    → 增量补丁 zip（小文件，路径相对安装根目录）
+#  · manifest.modpacks → 额外内容包数组（模组包等大文件，按 id+version 记录到
+#                        game\.minecraft\modpacks\<id>.json，装过就不重复下）
 #  一切失败都只提示、不阻断游戏启动。
 # ============================================================
 param(
@@ -24,27 +26,54 @@ try {
 if (-not $Root) { $Root = $PSScriptRoot }
 $Root = (Resolve-Path $Root).Path
 
+# 屏幕照常打印，同时把所有提示追加到 run-log.txt —— 窗口被关掉也还能事后查
+$script:mkLogPath = Join-Path $Root 'run-log.txt'
 function Say([string]$text, [string]$color = 'Gray') {
     if (-not $Quiet) { Write-Host $text -ForegroundColor $color }
+    try {
+        $line = '[' + (Get-Date -Format 'HH:mm:ss') + '] ' + $text
+        Add-Content -Path $script:mkLogPath -Value $line -Encoding UTF8 -ErrorAction SilentlyContinue
+    } catch { }
 }
 
 function Get-Sha256([string]$path) {
     return (Get-FileHash -Path $path -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
 }
 
+function Format-MB([double]$bytes) {
+    if ($bytes -ge 1MB) { return ([math]::Round($bytes / 1MB, 1).ToString() + ' MB') }
+    return ([math]::Round($bytes / 1KB, 1).ToString() + ' KB')
+}
+
 # GitHub 直连在国内经常被阻断，这里准备几个镜像前缀做容错（空串＝直连）。
+# 顺序很重要：国内直连 github 基本不通，所以镜像放最前面，直连垫底。
+# 实测 2026-12-01：gh-proxy.com 最快（<1s），hk.gh-proxy.com 可用（约 1.5s），ghfast.top / ghproxy.net / gh.llkk.cc 均已失效。
 $MirrorBase = @(
-    '',
     'https://gh-proxy.com/',
-    'https://ghfast.top/',
-    'https://hk.gh-proxy.com/'
+    'https://hk.gh-proxy.com/',
+    '',
+    'https://ghfast.top/'
 )
+
+# 本次运行中已经失败的镜像记下来，避免每个文件都白等一次超时。
+$script:mkBadMirrors = New-Object System.Collections.ArrayList
 
 function Get-MirrorOrder([string]$preferred) {
     $list = New-Object System.Collections.ArrayList
-    if ($preferred) { [void]$list.Add($preferred) }
-    foreach ($m in $MirrorBase) { if ($m -ne $preferred) { [void]$list.Add($m) } }
+    if ($preferred -and -not $script:mkBadMirrors.Contains($preferred)) { [void]$list.Add($preferred) }
+    foreach ($m in $MirrorBase) {
+        if ($m -eq $preferred) { continue }
+        if ($script:mkBadMirrors.Contains($m)) { continue }
+        [void]$list.Add($m)
+    }
     return $list
+}
+
+function Mark-BadMirror([string]$prefix) {
+    if ($null -eq $prefix) { return }
+    if (-not $script:mkBadMirrors.Contains($prefix)) {
+        [void]$script:mkBadMirrors.Add($prefix)
+    }
 }
 
 function Get-CurlPath {
@@ -119,9 +148,48 @@ function Download-File([string]$url, [string]$dest, [string]$preferred = '') {
             $ProgressPreference = $old
             if ((Test-Path $dest) -and (Get-Item $dest).Length -gt 0) { return $true }
         } catch { $ProgressPreference = $old }
+        Mark-BadMirror $pfx
         Start-Sleep -Milliseconds 500
     }
     return $false
+}
+
+# 大文件（模组包几十~几百 MB）：允许断点续传，curl 优先级最高。
+function Download-Big([string]$url, [string]$dest, [string]$preferred = '') {
+    if ($url -notmatch '^https?://') {
+        if (Test-Path $url) { Copy-Item $url $dest -Force; return (Test-Path $dest) }
+        return $false
+    }
+    foreach ($pfx in Get-MirrorOrder $preferred) {
+        $u = $pfx + $url
+        if ($pfx) { Say ("  镜像源：" + $pfx) 'DarkGray' }
+        try {
+            $c = Get-CurlPath
+            # -C - 断点续传；--retry 3 网络抖动自动重试
+            & $c -sS -L --max-time 7200 --retry 3 --retry-delay 3 -C - -o $dest $u 2>$null | Out-Null
+            $code = $LASTEXITCODE
+            if ((Test-Path $dest) -and (Get-Item $dest).Length -gt 0 -and ($code -eq 0 -or $code -eq 33)) { return $true }
+        } catch { }
+        Mark-BadMirror $pfx
+        Start-Sleep -Milliseconds 800
+    }
+    return $false
+}
+
+function Test-ExtractZip([string]$zip, [string]$target) {
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path $tar) {
+        & $tar -x -f $zip -C $target 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { return $true }
+    }
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $target)
+        return $true
+    } catch {
+        Say ('解压失败：' + $_.Exception.Message) 'Red'
+        return $false
+    }
 }
 
 Say '=============================================' 'Cyan'
@@ -170,31 +238,63 @@ if (-not $manifest) {
     exit 0
 }
 
-if (-not $Force -and $localBuild -eq $manifest.build) {
+$notes = ''
+if ($manifest.notes) { $notes = [string]$manifest.notes }
+
+# ---------- 需要补丁吗 ----------
+$needPatch = ($Force -or ($localBuild -ne $manifest.build))
+$patchBytes = 0
+if ($manifest.patch_bytes) { $patchBytes = [double]$manifest.patch_bytes }
+$fileCount = 0
+if ($manifest.files) { $fileCount = @($manifest.files).Count }
+
+# ---------- 需要额外内容包（模组包）吗 ----------
+$modTasks = New-Object System.Collections.ArrayList
+$mpRoot = Join-Path $Root 'game\.minecraft\modpacks'
+foreach ($mp in @($manifest.modpacks)) {
+    if (-not $mp) { continue }
+    if (-not $mp.id -or -not $mp.file) { continue }
+    $marker = Join-Path $mpRoot ([string]$mp.id + '.json')
+    $haveVer = ''
+    if (Test-Path $marker) {
+        try {
+            $m = ConvertTo-Manifest ([System.IO.File]::ReadAllText($marker, [System.Text.Encoding]::UTF8))
+            if ($m -and $m.version) { $haveVer = [string]$m.version }
+        } catch { }
+    }
+    if ($haveVer -ne [string]$mp.version) { [void]$modTasks.Add($mp) }
+}
+
+if ((-not $needPatch) -and ($modTasks.Count -eq 0)) {
     Say ("已是最新版本（" + $manifest.build + "）") 'Green'
     exit 0
 }
 
-$notes = ''
-if ($manifest.notes) { $notes = $manifest.notes }
-$fileCount = 0
-if ($manifest.files) { $fileCount = @($manifest.files).Count }
-$kb = 0
-if ($manifest.patch_bytes) { $kb = [math]::Round([double]$manifest.patch_bytes / 1024, 1) }
-
+# ---------- 展示 ----------
 Write-Host ''
 Write-Host '---------------------------------------------' -ForegroundColor DarkCyan
-Write-Host ("发现新版本：" + $manifest.build) -ForegroundColor Cyan
-if ($localBuild) { Write-Host ("当前版本：" + $localBuild) }
-if ($notes) { Write-Host ("更新内容：" + $notes) }
-Write-Host ("更新包大小：" + $kb + " KB，共 " + $fileCount + " 个文件") 
+if ($needPatch) {
+    Write-Host ("发现新版本：" + $manifest.build) -ForegroundColor Cyan
+    if ($localBuild) { Write-Host ("当前版本：" + $localBuild) }
+    if ($notes) { Write-Host ("更新内容：" + $notes) }
+    Write-Host ("更新包大小：" + (Format-MB $patchBytes) + "，共 " + $fileCount + " 个文件")
+}
+$mpBytes = 0
+foreach ($mp in $modTasks) {
+    if ($mp.bytes) { $mpBytes += [double]$mp.bytes }
+    $label = $(if ($mp.title) { [string]$mp.title } else { [string]$mp.id })
+    Write-Host ("需要额外内容：" + $label + "（" + (Format-MB ([double]$mp.bytes)) + "）") -ForegroundColor Yellow
+    if ($mp.notes) { Write-Host ("            " + [string]$mp.notes) -ForegroundColor DarkYellow }
+}
+if ($mpBytes -gt 0) {
+    Write-Host ("本次总下载：" + (Format-MB ($patchBytes + $mpBytes)) + "（大文件下载期间请勿关闭窗口）") -ForegroundColor Yellow
+}
 Write-Host '---------------------------------------------' -ForegroundColor DarkCyan
 Write-Host ''
 
 if ($NoPrompt) {
-    Say '（启动器检测模式：只提示，不自动更新）' 'Yellow'
+    Say '（检测模式：只提示，不自动更新）' 'Yellow'
     Say '想更新就双击文件夹里的「检查更新.bat」。' 'Yellow'
-    $host.UI.RawUI.FlushInputBuffer()
     exit 0
 }
 
@@ -204,71 +304,98 @@ if ($answer -and $answer.Trim() -notmatch '^(y|Y|yes|YES|)$') {
     exit 0
 }
 
-# ---------- 下载补丁 ----------
-if (-not $manifest.patch) { Say '清单里没有补丁文件名，跳过。' 'Yellow'; exit 0 }
-if ($ManifestUrl -match '^https?://') {
-    $patchUrl = ($ManifestUrl -replace '/[^/]+$', '') + '/' + $manifest.patch
-} else {
-    $patchUrl = Join-Path (Split-Path -Parent $ManifestUrl) $manifest.patch
-}
-$tmpZip = Join-Path $env:TEMP ('mc-anime-patch-' + $manifest.build + '.zip')
-Say ("下载：" + $manifest.patch)
-if (-not (Download-File $patchUrl $tmpZip $usedMirror)) {
-    Say '下载失败（GitHub 直连和镜像都不通）。可稍后重试，或让朋友直接把补丁包发给你。' 'Red'
-    exit 0
-}
-
-if ($manifest.patch_sha256) {
-    $want = ([string]$manifest.patch_sha256).ToUpperInvariant()
-    $got = Get-Sha256 $tmpZip
-    if ($want -ne $got) {
-        Say ("校验失败：期望 " + $want.Substring(0, 12) + "… 实际 " + $got.Substring(0, 12) + "…，已放弃更新。") 'Red'
-        Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
-        exit 0
-    }
-    Say '文件校验通过' 'Green'
-}
-
-# ---------- 解压覆盖 ----------
-$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-$ok = $false
-if (Test-Path $tar) {
-    & $tar -x -f $tmpZip -C $Root 2>&1 | Out-Null
-    $ok = ($LASTEXITCODE -eq 0)
-}
-if (-not $ok) {
-    try {
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($tmpZip, $Root)
-        $ok = $true
-    } catch {
-        Say ('解压失败：' + $_.Exception.Message) 'Red'
-        exit 0
-    }
-}
-Say '文件已覆盖' 'Green'
-
-# ---------- 删除清单里标记要删的文件 ----------
-if ($manifest.deleted) {
-    $n = 0
-    foreach ($rel in @($manifest.deleted)) {
-        $abs = Join-Path $Root ($rel -replace '/', '\')
-        if (Test-Path $abs) {
-            Remove-Item $abs -Force -Recurse -ErrorAction SilentlyContinue
-            $n++
+# ---------- 1) 补丁 ----------
+if ($needPatch) {
+    if ($manifest.patch) {
+        if ($ManifestUrl -match '^https?://') {
+            $patchUrl = ($ManifestUrl -replace '/[^/]+$', '') + '/' + $manifest.patch
+        } else {
+            $patchUrl = Join-Path (Split-Path -Parent $ManifestUrl) $manifest.patch
+        }
+        $tmpZip = Join-Path $env:TEMP ('mc-anime-patch-' + $manifest.build + '.zip')
+        Say ("下载补丁：" + $manifest.patch)
+        if (Download-File $patchUrl $tmpZip $usedMirror) {
+            $shaOk = $true
+            if ($manifest.patch_sha256) {
+                $want = ([string]$manifest.patch_sha256).ToUpperInvariant()
+                $got = Get-Sha256 $tmpZip
+                if ($want -ne $got) {
+                    Say ("校验失败：期望 " + $want.Substring(0, 12) + "… 实际 " + $got.Substring(0, 12) + "…，已放弃更新。") 'Red'
+                    Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
+                    $shaOk = $false
+                } else {
+                    Say '文件校验通过' 'Green'
+                }
+            }
+            if ($shaOk -and (Test-ExtractZip $tmpZip $Root)) {
+                Say '补丁已覆盖' 'Green'
+                # 删除清单里标记要删的文件
+                if ($manifest.deleted) {
+                    $n = 0
+                    foreach ($rel in @($manifest.deleted)) {
+                        $abs = Join-Path $Root ($rel -replace '/', '\')
+                        if (Test-Path $abs) {
+                            Remove-Item $abs -Force -Recurse -ErrorAction SilentlyContinue
+                            $n++
+                        }
+                    }
+                    if ($n -gt 0) { Say ("清理旧文件 " + $n + " 个") 'Gray' }
+                }
+                [System.IO.File]::WriteAllText((Join-Path $Root 'update-build.txt'), [string]$manifest.build, (New-Object System.Text.UTF8Encoding($false)))
+                $logLine = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "  " + $localBuild + " -> " + $manifest.build + "  files=" + $fileCount + "  " + $notes
+                Add-Content -Path (Join-Path $Root 'update-log.txt') -Value $logLine -Encoding UTF8
+            }
+            Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
+        } else {
+            Say '补丁下载失败（GitHub 直连和镜像都不通），可稍后重试。' 'Red'
         }
     }
-    if ($n -gt 0) { Say ("清理旧文件 " + $n + " 个") 'Gray' }
 }
 
-# ---------- 记录版本 ----------
-[System.IO.File]::WriteAllText((Join-Path $Root 'update-build.txt'), $manifest.build, (New-Object System.Text.UTF8Encoding($false)))
-$logLine = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "  " + $localBuild + " -> " + $manifest.build + "  files=" + $fileCount + "  " + $notes
-Add-Content -Path (Join-Path $Root 'update-log.txt') -Value $logLine -Encoding UTF8
-Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
+# ---------- 2) 额外内容包（模组包） ----------
+foreach ($mp in $modTasks) {
+    $mpName = [string]$mp.file
+    if ($ManifestUrl -match '^https?://') {
+        $mpUrl = ($ManifestUrl -replace '/[^/]+$', '') + '/' + $mpName
+    } else {
+        $mpUrl = Join-Path (Split-Path -Parent $ManifestUrl) $mpName
+    }
+    $label = $(if ($mp.title) { [string]$mp.title } else { [string]$mp.id })
+    Say ("下载 " + $label + "：" + $mpName + "（" + (Format-MB ([double]$mp.bytes)) + "，可能需要几分钟）") 'Cyan'
+    $mpZip = Join-Path $env:TEMP ('mc-anime-mp-' + [string]$mp.id + '-' + [string]$mp.version + '.zip')
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    if (-not (Download-Big $mpUrl $mpZip $usedMirror)) {
+        Say ('下载失败：' + $label + '，跳过（可稍后重试或让朋友直接发这个包）') 'Red'
+        Remove-Item $mpZip -Force -ErrorAction SilentlyContinue
+        continue
+    }
+    $sw.Stop()
+    Say ("  下载完成 " + (Format-MB (Get-Item $mpZip).Length) + "，用时 " + [math]::Round($sw.Elapsed.TotalSeconds) + " 秒") 'DarkGray'
+    if ($mp.sha256) {
+        $want = ([string]$mp.sha256).ToUpperInvariant()
+        $got = Get-Sha256 $mpZip
+        if ($want -ne $got) {
+            Say ("  校验失败：期望 " + $want.Substring(0, 12) + "… 实际 " + $got.Substring(0, 12) + "…，跳过") 'Red'
+            Remove-Item $mpZip -Force -ErrorAction SilentlyContinue
+            continue
+        }
+        Say '  校验通过' 'Green'
+    }
+    if (-not (Test-ExtractZip $mpZip $Root)) {
+        Remove-Item $mpZip -Force -ErrorAction SilentlyContinue
+        continue
+    }
+    if (-not (Test-Path $mpRoot)) { New-Item -ItemType Directory -Path $mpRoot -Force | Out-Null }
+    $markerObj = [ordered]@{ id = [string]$mp.id; version = [string]$mp.version; at = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') }
+    [System.IO.File]::WriteAllText((Join-Path $mpRoot ([string]$mp.id + '.json')), ($markerObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
+    Add-Content -Path (Join-Path $Root 'update-log.txt') -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "  modpack " + $mp.id + " -> " + $mp.version + "  " + $mpName) -Encoding UTF8
+    Say ('  ' + $label + ' 已安装') 'Green'
+    Remove-Item $mpZip -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host ''
-Write-Host ("更新完成：现在版本 " + $manifest.build) -ForegroundColor Green
-Write-Host '如果是刚在启动前更新的，游戏会按新版本启动；已经开着游戏的话重启一次即可。' -ForegroundColor Gray
+if ($needPatch) { Write-Host ("版本：" + $manifest.build) -ForegroundColor Green }
+if ($modTasks.Count -gt 0) { Write-Host ("额外内容：已检查 " + $modTasks.Count + " 项") -ForegroundColor Green }
+Write-Host '游戏即将启动（首次拿到新模组会慢 20~40 秒）。' -ForegroundColor Gray
 Write-Host ''
 exit 0
