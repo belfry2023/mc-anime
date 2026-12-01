@@ -116,14 +116,17 @@ function Get-CurlPath {
 }
 
 # .NET 的 TLS 栈在本机对 github 常报「基础连接已经关闭」，curl.exe 反而正常，所以优先用 curl。
-function Get-TextViaCurl([string]$url, [int]$TimeoutSec = 10, [int]$ConnectSec = 8, [switch]$ForceV4) {
+function Get-TextViaCurl([string]$url, [int]$TimeoutSec = 10, [int]$ConnectSec = 8, [switch]$ForceV4, [string]$Resolve = '') {
     try {
         $c = Get-CurlPath
-        if ($ForceV4) {
-            $out = & $c -4 -sS -L --max-time $TimeoutSec --connect-timeout $ConnectSec $url 2>$null
-        } else {
-            $out = & $c -sS -L --max-time $TimeoutSec --connect-timeout $ConnectSec $url 2>$null
-        }
+        $cargs = New-Object System.Collections.ArrayList
+        if ($ForceV4) { [void]$cargs.Add('-4') }
+        if ($Resolve) { [void]$cargs.Add('--resolve'); [void]$cargs.Add($Resolve) }
+        [void]$cargs.Add('-sS'); [void]$cargs.Add('-L')
+        [void]$cargs.Add('--max-time'); [void]$cargs.Add([string]$TimeoutSec)
+        [void]$cargs.Add('--connect-timeout'); [void]$cargs.Add([string]$ConnectSec)
+        [void]$cargs.Add($url)
+        $out = & $c @cargs 2>$null
         $script:mkLastCurlCode = $LASTEXITCODE
         if ($LASTEXITCODE -eq 0 -and $out) { return ([string]::Join("`n", @($out))) }
     } catch { $script:mkLastCurlCode = -1 }
@@ -269,6 +272,13 @@ if ($ManifestUrl -match '^https?://') {
                 $txt = Get-TextViaCurl $u $tmo $cto
                 if (-not $txt) { $txt = Get-TextViaOther $u }   # curl 失败再换 WinHTTP 栈试一次
                 if (-not $txt -and $pfx -eq 'OSS') { $txt = Get-TextViaCurl $u $tmo $cto -ForceV4 }   # 再强制 IPv4 试一次（IPv6 路由坏时有用）
+                # DNS 抖动兜底：直接用已知 IP + --resolve，不经过系统 DNS 解析
+                if (-not $txt -and $pfx -eq 'OSS') {
+                    foreach ($ip in $OssFallbackIps) {
+                        $txt = Get-TextViaCurl $u $tmo $cto -Resolve ($OssHost + ':443:' + $ip)
+                        if ($txt) { Mark-BadMirror ''; break }
+                    }
+                }
                 $obj = ConvertTo-Manifest $txt
                 if ($obj -and $obj.build) {
                     $manifest = $obj
@@ -288,7 +298,7 @@ if ($ManifestUrl -match '^https?://') {
                 Append-Shared $script:mkLogPath ('[' + (Get-Date -Format 'HH:mm:ss') + '] 清单源失败：' + $pfxLabel + '（第 ' + $round + ' 轮，curl exit=' + $script:mkLastCurlCode + '）')
             }
         }
-        if (-not $manifest -and $round -lt 2) { Start-Sleep -Seconds 2 }
+        if (-not $manifest -and $round -lt 2) { Start-Sleep -Seconds 5 }
     }
     if (-not $manifest) { foreach ($pfx in (Get-MirrorOrder 'OSS')) { Mark-BadMirror $pfx } }
     if ($manifest) {

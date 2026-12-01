@@ -1,50 +1,56 @@
-﻿[21:02:41] ============================================================
-[21:02:41]   mc-anime 联网诊断
-[21:02:41] ============================================================
-[21:02:41]   时间：2026-12-01 21:02:41
-[21:02:41]   主机：DESKTOP-0OCRLCT   用户：belfry
-[21:02:41]   系统：Microsoft Windows NT 10.0.26300.0
-[21:02:41] 
-[21:02:41] --- 1. 本机网络配置 ---
-[21:02:43]   Tailscale：IPv4=169.254.83.107  网关=
-[21:02:43]   WLAN 2：IPv4=10.175.228.21  网关=10.175.255.254
-[21:02:43]   WLAN：IPv4=10.174.62.12  网关=10.175.255.254
-[21:02:43]   系统代理：Enable=0  Server=127.0.0.1:7897
-[21:02:43]   环境变量代理：HTTP_PROXY=(空)  HTTPS_PROXY=(空)
-[21:02:43] 
-[21:02:43] --- 2. DNS 解析 ---
-[21:02:43]   [OK]   解析 mc-anime.oss-cn-hangzhou.aliyuncs.com → A=118.31.219.195 AAAA=无（75 ms）
-[21:02:44]   [OK]   解析 github.com → A=57.155.223.240 AAAA=无（14 ms）
-[21:02:44]   [OK]   解析 www.baidu.com → A=36.152.44.132,36.152.44.93 AAAA=2409:8c20:6:123c:0:ff:b0f6:b2d（16 ms）
-[21:02:44] 
-[21:02:44] --- 3. TCP 443 连通性 ---
-[21:02:44]   [OK]   TCP 443 → mc-anime.oss-cn-hangzhou.aliyuncs.com → 已连通（71 ms）
-[21:02:44]   [OK]   TCP 443 → www.baidu.com → 已连通（49 ms）
-[21:02:44] 
-[21:02:44] --- 4. HTTP 请求（curl）---
-[21:02:44]   [OK]   curl GET https://mc-anime.oss-cn-hangzhou.aliyuncs.com/mc-anime-update.json → 200 0.016181s 0.067163s 4260B（212 ms）
-[21:02:44]   [OK]   curl GET https://www.baidu.com → 200 0.010332s 0.032997s 227B（167 ms）
-[21:02:44] 
-[21:02:44] --- 5. HTTP 请求（Windows 自带的 WinHTTP 栈）---
-[21:02:45]   [OK]   IWR GET https://mc-anime.oss-cn-hangzhou.aliyuncs.com/mc-anime-update.json → HTTP 200  4260 字符（1240 ms）
-[21:02:45] 
-[21:02:45] --- 6. 清单内容检查（能否解析成 JSON）---
-[21:02:45]   [OK]   拉取并解析 mc-anime-update.json → build=20261201.205318  patch=mc-anime-patch-20261201.205318.zip  字节=3934（218 ms）
-[21:02:45] 
-[21:02:45] --- 7. 本机更新器版本 ---
-[21:02:46]   check-update.ps1 = 22115 字节，修改时间 12/01/2026 20:45:02
-[21:02:46]   update-build.txt = 20261201.205318
-[21:02:46]   --- run-log.txt 里最近的失败记录 ---
-[21:02:46]   无法连接更新服务器（阿里云 OSS、GitHub 直连与镜像都没拿到有效清单），跳过本次更新。
-[21:02:46]   curl.exe : curl: (28) Connection timed out after 5007 milliseconds
-[21:02:46]   + CategoryInfo          : NotSpecified: (curl: (28) Conn...07 milliseconds:String) [], RemoteException
-[21:02:46]   curl.exe : curl: (28) Resolving timed out after 5006 milliseconds
-[21:02:46]   + CategoryInfo          : NotSpecified: (curl: (28) Reso...06 milliseconds:String) [], RemoteException
-[21:02:46]   curl.exe : curl: (28) Connection timed out after 5003 milliseconds
-[21:02:46]   + CategoryInfo          : NotSpecified: (curl: (28) Conn...03 milliseconds:String) [], RemoteException
-[21:02:46]   无法连接更新服务器（阿里云 OSS、GitHub 直连与镜像都没拿到有效清单），跳过本次更新。
-[21:02:46] 
-[21:02:46] ============================================================
-[21:02:46]   诊断结束，结果已写入：
-[21:02:46]   把 net-log.txt 发给作者即可定位问题。
-[21:02:46] ============================================================
+﻿[23:09:57] ============================================================
+[23:09:57]   mc-anime 联网诊断
+[23:09:57] ============================================================
+[23:09:57]   时间：2026-12-01 23:09:57
+[23:09:57]   主机：DESKTOP-0OCRLCT   用户：belfry
+[23:09:57]   系统：Microsoft Windows NT 10.0.26300.0
+[23:09:57] 
+[23:09:57] --- 1. 本机网络配置 ---
+[23:09:59]   Tailscale：IPv4=169.254.83.107  网关=
+[23:09:59]   WLAN 2：IPv4=10.175.228.21  网关=10.175.255.254
+[23:09:59]   WLAN：IPv4=10.174.62.12  网关=10.175.255.254
+[23:09:59]   系统代理：Enable=0  Server=127.0.0.1:7897
+[23:09:59]   环境变量代理：HTTP_PROXY=(空)  HTTPS_PROXY=(空)
+[23:09:59] 
+[23:09:59] --- 2. DNS 解析 ---
+[23:09:59]   [OK]   解析 mc-anime.oss-cn-hangzhou.aliyuncs.com → A=118.31.219.195 AAAA=无（47 ms）
+[23:09:59]   [OK]   解析 github.com → A=57.155.223.240 AAAA=无（8 ms）
+[23:09:59]   [OK]   解析 www.baidu.com → A=36.152.44.132,36.152.44.93 AAAA=2409:8c20:6:1794:0:ff:b080:87f0（30 ms）
+[23:09:59] 
+[23:09:59] --- 3. TCP 443 连通性 ---
+[23:09:59]   [OK]   TCP 443 → mc-anime.oss-cn-hangzhou.aliyuncs.com → 已连通（53 ms）
+[23:09:59]   [OK]   TCP 443 → www.baidu.com → 已连通（36 ms）
+[23:09:59] 
+[23:09:59] --- 4. HTTP 请求（curl）---
+[23:10:00]   [OK]   curl GET https://mc-anime.oss-cn-hangzhou.aliyuncs.com/mc-anime-update.json → 200 0.021657s 0.059510s 4176B（634 ms）
+[23:10:00]   [OK]   curl GET https://www.baidu.com → 200 0.009908s 0.057165s 227B（250 ms）
+[23:10:00] 
+[23:10:00] --- 5. HTTP 请求（Windows 自带的 WinHTTP 栈）---
+[23:10:00]   [OK]   IWR GET https://mc-anime.oss-cn-hangzhou.aliyuncs.com/mc-anime-update.json → HTTP 200  4176 字符（501 ms）
+[23:10:00] 
+[23:10:00] --- 6. 清单内容检查（能否解析成 JSON）---
+[23:10:02]   [OK]   拉取并解析 mc-anime-update.json → build=20261201.210418  patch=mc-anime-patch-20261201.210418.zip  字节=3884（1225 ms）
+[23:10:02] 
+[23:10:02] --- 7. 本机更新器版本 ---
+[23:10:02]   check-update.ps1 = 23769 字节，修改时间 12/01/2026 21:04:06
+[23:10:02]   update-build.txt = 20261201.210418
+[23:10:02]   run-log.txt = 247661 字节，最后写入 12/01/2026 23:08:35（距今 1 分钟）
+[23:10:02]   update-last-seen.txt = 20261201.210418（上次成功确认的线上版本）
+[23:10:02]   --- run-log.txt 末尾 12 行（带 [时:分:秒] 的才是本次/近期真实记录，其余可能是旧版本残留） ---
+[23:10:02]   原因多半是本机网络抖动、开着代理/VPN 或 Tailscale 未登录；游戏可以正常玩。
+[23:10:02]   想排查：双击「检查网络.bat」，会生成 net-log.txt。
+[23:10:02]   [键位] 已清理 CustomNPCs 场景键 / SexMod 小键盘冲突。
+[23:10:02]   started pid 56300 args 70
+[23:10:02]   游戏已启动（窗口会在几秒后出现，第一次启动较慢请耐心等）
+[23:10:02]   
+[23:10:02]   PS>$global:?
+[23:10:02]   True
+[23:10:02]   **********************
+[23:10:02]   Windows PowerShell 脚本结束
+[23:10:02]   结束时间: 20261201230835
+[23:10:02]   **********************
+[23:10:02] 
+[23:10:02] ============================================================
+[23:10:02]   诊断结束，结果已写入：
+[23:10:02]   把 net-log.txt 发给作者即可定位问题。
+[23:10:02] ============================================================

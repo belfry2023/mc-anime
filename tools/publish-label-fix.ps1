@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$notes = '更新检查不再卡人：整轮最多等 25 秒；网络抖动时只打一行灰字「本次跳过更新，游戏可正常玩」（15 分钟内已确认最新则完全安静），并提示检查网络.bat。'
+$notes = '把「DNS 解析抖动」这一层也绕过：清单获取新增第三种兜底——直接用阿里云 OSS 的已知 IP + curl --resolve（不查 DNS、证书仍按域名校验），两轮之间多等 5 秒；检查网络.bat 现在会显示 run-log 大小/最后写入时间和末尾 12 行。'
 
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-update.ps1') -Notes $notes -Upload
 if ($LASTEXITCODE -ne 0) { throw ('make-update 失败，退出码 ' + $LASTEXITCODE) }
