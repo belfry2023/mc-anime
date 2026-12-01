@@ -83,10 +83,10 @@ function Get-CurlPath {
 }
 
 # .NET 的 TLS 栈在本机对 github 常报「基础连接已经关闭」，curl.exe 反而正常，所以优先用 curl。
-function Get-TextViaCurl([string]$url) {
+function Get-TextViaCurl([string]$url, [int]$TimeoutSec = 10) {
     try {
         $c = Get-CurlPath
-        $out = & $c -sS -L --max-time 30 $url 2>$null
+        $out = & $c -sS -L --max-time $TimeoutSec --connect-timeout 8 $url 2>$null
         if ($LASTEXITCODE -eq 0 -and $out) { return ([string]::Join("`n", @($out))) }
     } catch { }
     return $null
@@ -211,21 +211,21 @@ if ($ManifestUrl -match '^https?://') {
     $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     # GitHub 的 Release 下载链接会被 CDN / 镜像缓存几分钟，加时间戳强制取最新清单。
     $fetchUrl = $ManifestUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + $stamp
+    # 只用 curl、每次最多 10 秒：直连 github 那格子在国内必然超时，不能每个文件都陪它等 30 秒。
     foreach ($pfx in Get-MirrorOrder '') {
-        $u = $pfx + $fetchUrl
         for ($attempt = 0; $attempt -lt 2; $attempt++) {
-            foreach ($txt in @((Get-TextViaCurl $u), (Get-TextViaOther $u))) {
-                $obj = ConvertTo-Manifest $txt
-                if ($obj -and $obj.build) {
-                    $manifest = $obj
-                    $usedMirror = $pfx
-                    break
-                }
+            $u = $pfx + $ManifestUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $attempt
+            $txt = Get-TextViaCurl $u 10
+            $obj = ConvertTo-Manifest $txt
+            if ($obj -and $obj.build) {
+                $manifest = $obj
+                $usedMirror = $pfx
+                break
             }
-            if ($manifest) { break }
-            Start-Sleep -Milliseconds 700
+            Start-Sleep -Milliseconds 400
         }
         if ($manifest) { break }
+        Mark-BadMirror $pfx
     }
     if ($manifest -and $usedMirror) { Say ("（已通过镜像取到清单：" + $usedMirror + "）") 'DarkGray' }
 } elseif (Test-Path $ManifestUrl) {

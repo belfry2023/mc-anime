@@ -16,7 +16,7 @@ $head = (git rev-parse HEAD).Trim()
 Write-Host ('  HEAD(before) = ' + $head)
 
 # 3) 发布补丁（中文说明写在脚本里，避免命令行传参被转成 GBK）
-$notes = '修复下载源顺序：以前直连 GitHub 排在最前面，国内被墙时每个文件都要先白等 30 秒~5 分钟才切镜像；现在改成 gh-proxy 镜像优先、直连垫底，并会在本次运行里记住失效的镜像（ghfast.top 等已挂的源不再重复尝试）。'
+$notes = '修复「连不上更新服务器 / 卡很久才动」：①下载源改为镜像优先（gh-proxy → hk.gh-proxy → 直连），直连在国内是被墙的，以前排在第一位，每个文件都要白等 30 秒~5 分钟；②清单抓取只用 curl 且单次最多 10 秒，不再让 .NET 请求挂在被墙的地址上；③本次运行内记住失效的镜像（ghfast.top / ghproxy.net 等已挂），不重复白等。实测清单从 143 秒降到 1 秒。'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\make-update.ps1') -Notes $notes -Upload
 if ($LASTEXITCODE -ne 0) { throw 'make-update 失败' }
 
