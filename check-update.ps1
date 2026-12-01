@@ -126,9 +126,20 @@ function Get-TextViaCurl([string]$url, [int]$TimeoutSec = 10, [int]$ConnectSec =
         [void]$cargs.Add('--max-time'); [void]$cargs.Add([string]$TimeoutSec)
         [void]$cargs.Add('--connect-timeout'); [void]$cargs.Add([string]$ConnectSec)
         [void]$cargs.Add($url)
-        $out = & $c @cargs 2>$null
+        # 关键：不要用管道接 curl 的 stdout —— PowerShell 5.1 会按系统 ANSI(GBK) 解码，
+        # UTF-8 的中文会被读成乱码，甚至把后面的引号吃掉，导致清单「不是合法 JSON」。
+        # 一律先落地成文件，再用 UTF-8 读回来。
+        $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('mk_curl_' + [guid]::NewGuid().ToString('N') + '.txt')
+        [void]$cargs.Add('-o'); [void]$cargs.Add($tmp)
+        [void]$cargs.Add($url)
+        $null = & $c @cargs 2>$null
         $script:mkLastCurlCode = $LASTEXITCODE
-        if ($LASTEXITCODE -eq 0 -and $out) { return ([string]::Join("`n", @($out))) }
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $tmp)) {
+            $text = [System.IO.File]::ReadAllText($tmp, [System.Text.Encoding]::UTF8)
+            Remove-Item $tmp -ErrorAction SilentlyContinue
+            if ($text) { return $text }
+        }
+        Remove-Item $tmp -ErrorAction SilentlyContinue
     } catch { $script:mkLastCurlCode = -1 }
     return $null
 }

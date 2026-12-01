@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$notes = '把「DNS 解析抖动」这一层也绕过：清单获取新增第三种兜底——直接用阿里云 OSS 的已知 IP + curl --resolve（不查 DNS、证书仍按域名校验），两轮之间多等 5 秒；检查网络.bat 现在会显示 run-log 大小/最后写入时间和末尾 12 行。'
+$notes = '【重要】修复「能下载但不是合法 JSON」的真因：PowerShell 5.1 会把 curl 的输出按 GBK 解码，UTF-8 清单里的中文变乱码、连引号都被吃掉。现在清单一律先落地成文件再用 UTF-8 读回，中文说明恢复正常。此前的「清单格式异常/传入的对象无效」都源于此。'
 
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-update.ps1') -Notes $notes -Upload
 if ($LASTEXITCODE -ne 0) { throw ('make-update 失败，退出码 ' + $LASTEXITCODE) }

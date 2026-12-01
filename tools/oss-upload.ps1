@@ -5,6 +5,7 @@
     [string]$Endpoint = 'oss-cn-hangzhou.aliyuncs.com',
     [switch]$SkipClient,          # 跳过 1.85GB 整包
     [switch]$OnlyAssets,          # 只传清单/补丁/载具包
+    [switch]$SkipModpacks,        # 跳过内容包（模组包没变时可省 90 秒）
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
@@ -57,12 +58,14 @@ Put-Object $mfPath 'mc-anime-update.json'
 # 2) 清单里登记的补丁
 Put-Object (Join-Path $root ('dist\update\' + $mf.patch)) $mf.patch
 # 3) 清单里登记的内容包（可能在 dist\update\ 或 dist\modpacks\）
+if (-not $SkipModpacks) {
 foreach ($mp in @($mf.modpacks)) {
     if ($mp -and $mp.file) {
         $p1 = Join-Path $root ('dist\update\' + $mp.file)
         $p2 = Join-Path $root ('dist\modpacks\' + $mp.file)
         if (Test-Path $p1) { Put-Object $p1 $mp.file } elseif (Test-Path $p2) { Put-Object $p2 $mp.file } else { Write-Host ('  找不到内容包：' + $mp.file) -ForegroundColor Red }
     }
+}
 }
 # 4) 引导脚本（老朋友自救用）
 foreach ($n in @('一键修复更新.ps1', '一键修复更新.bat', '装载具包.ps1', '装载具包.bat')) {
