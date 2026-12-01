@@ -270,6 +270,11 @@ if ($ManifestUrl -match '^https?://') {
                     $usedMirror = $pfx
                     break
                 }
+                if ($txt -and $script:mkLogPath) {
+                    $snip = $txt
+                    if ($snip.Length -gt 80) { $snip = $snip.Substring(0, 80) }
+                    Append-Shared $script:mkLogPath ('[' + (Get-Date -Format 'HH:mm:ss') + '] 清单内容异常（能下载但不是合法 JSON）：' + $(if ($pfx) { $pfx } else { 'GitHub 直连' }) + ' 长度=' + $txt.Length + ' 片段=' + ($snip -replace '\s+', ' '))
+                }
                 Start-Sleep -Milliseconds 400
             }
             if ($manifest) { break }

@@ -68,6 +68,11 @@ foreach ($mp in @($mf.modpacks)) {
 foreach ($n in @('一键修复更新.ps1', '一键修复更新.bat', '装载具包.ps1', '装载具包.bat')) {
     Put-Object (Join-Path $root ('dist\给朋友\' + $n)) $n
 }
+# 4b) 联网诊断（根目录，随补丁一起发）
+foreach ($n in @('net-diag.ps1', '检查网络.bat')) {
+    $p = Join-Path $root $n
+    if (Test-Path $p) { Put-Object $p $n } else { Write-Host ('  缺少诊断文件：' + $n) -ForegroundColor Yellow }
+}
 # 5) 整包
 if (-not $SkipClient -and -not $OnlyAssets) { Put-Object 'dist\release\mc-anime-client.zip' 'mc-anime-client.zip' }
 

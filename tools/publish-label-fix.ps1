@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$notes = '更新器：取清单三重兜底（curl → Windows 网络栈 → 强制 IPv4），并在 run-log 记录 curl 退出码，便于判断是断网、DNS 还是 TLS 问题。'
+$notes = '新增联网诊断（检查网络.bat：DNS/TCP/HTTP/清单解析逐项打卡）+ 清单 JSON 自检：发布端校验不过就自动清洗说明文字，避免出现「清单格式异常」；更新器遇到坏清单会在 run-log 写明是哪一步。'
 
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-update.ps1') -Notes $notes -Upload
 if ($LASTEXITCODE -ne 0) { throw ('make-update 失败，退出码 ' + $LASTEXITCODE) }
