@@ -231,12 +231,14 @@ if ($ManifestUrl -match '^https?://') {
     $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     # GitHub 的 Release 下载链接会被 CDN / 镜像缓存几分钟，加时间戳强制取最新清单。
     $fetchUrl = $ManifestUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + $stamp
-    # 只用 curl、每次最多 10 秒：直连 github 那格子在国内必然超时，不能每个文件都陪它等 30 秒。
-    foreach ($pfx in Get-MirrorOrder '') {
-        for ($attempt = 0; $attempt -lt 2; $attempt++) {
+    # 只用 curl：OSS 给 20 秒 + 3 次（首次握手可能慢），GitHub 直连/镜像每个 10 秒 2 次（国内必然超时，不能陪它干等）。
+    foreach ($pfx in (Get-MirrorOrder 'OSS')) {
+        $tries = $(if ($pfx -eq 'OSS') { 3 } else { 2 })
+        $tmo = $(if ($pfx -eq 'OSS') { 20 } else { 10 })
+        for ($attempt = 0; $attempt -lt $tries; $attempt++) {
             $srcUrl = Get-SourceUrl $pfx $ManifestUrl
             $u = $srcUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $attempt
-            $txt = Get-TextViaCurl $u 10
+            $txt = Get-TextViaCurl $u $tmo
             $obj = ConvertTo-Manifest $txt
             if ($obj -and $obj.build) {
                 $manifest = $obj
@@ -248,13 +250,18 @@ if ($ManifestUrl -match '^https?://') {
         if ($manifest) { break }
         Mark-BadMirror $pfx
     }
-    if ($manifest -and $usedMirror) { Say ("（已通过镜像取到清单：" + $usedMirror + "）") 'DarkGray' }
+    if ($manifest) {
+        if ($usedMirror -eq 'OSS') { $srcLabel = '阿里云 OSS' }
+        elseif ($usedMirror) { $srcLabel = '镜像 ' + $usedMirror }
+        else { $srcLabel = 'GitHub 直连' }
+        Say ("（已通过 " + $srcLabel + " 取到清单）") 'DarkGray'
+    }
 } elseif (Test-Path $ManifestUrl) {
     $manifest = ConvertTo-Manifest ([System.IO.File]::ReadAllText($ManifestUrl, [System.Text.Encoding]::UTF8))
 }
 
 if (-not $manifest) {
-    Say '无法连接更新服务器（GitHub 直连和镜像都没拿到有效清单），跳过本次更新。' 'Yellow'
+    Say '无法连接更新服务器（阿里云 OSS、GitHub 直连与镜像都没拿到有效清单），跳过本次更新。' 'Yellow'
     Say '可以稍后重试，或双击「检查更新.bat」。' 'Yellow'
     exit 0
 }

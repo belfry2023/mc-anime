@@ -75,7 +75,9 @@ Write-Host ''
 Write-Host '=== 公开访问校验（只对「公共读」bucket 有效）===' -ForegroundColor Cyan
 foreach ($k in @('mc-anime-update.json', 'mc-anime-client.zip')) {
     $u = 'https://' + $Bucket + '.' + $Endpoint + '/' + $k
-    $r = & $curl -sS -I -m 25 -o $null -w '%{http_code}' $u 2>&1
+    $sinkTmp = Join-Path $env:TEMP ('oss_chk_' + [guid]::NewGuid().ToString('N') + '.txt')
+    $r = & $curl -sS -I -m 25 -o $sinkTmp -w '%{http_code}' $u 2>&1
+    Remove-Item $sinkTmp -ErrorAction SilentlyContinue
     Write-Host ('  ' + $k.PadRight(32) + ' ' + $r)
 }
 Write-Host 'DONE' -ForegroundColor Green
