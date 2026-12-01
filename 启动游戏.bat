@@ -1,8 +1,12 @@
 @echo off
-chcp 65001 >nul
+setlocal
 cd /d "%~dp0"
-echo 正在启动 Minecraft 1.20.1 Forge（第一次冷启动大约要 40~60 秒）...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch-game.ps1"
+echo [%date% %time%] === launcher start === >> "%~dp0run-log.txt"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0launch-game.ps1" >> "%~dp0run-log.txt" 2>&1
+set RC=%errorlevel%
+echo [%date% %time%] === launcher exit rc=%RC% === >> "%~dp0run-log.txt"
 echo.
-echo 启动命令已发出。如果游戏窗口没出来，看 logs\latest.log 的最后几行。
+echo Launcher finished. exit code = %RC%
+echo If the game window did not appear, send run-log.txt to the pack owner.
+echo.
 pause

@@ -1,10 +1,40 @@
 ﻿$ErrorActionPreference = 'Stop'
 
+# ---- 启动日志：所有输出（含异常）都写进 run-log.txt，配合 bat 的 pause，窗口不会一闪就没 ----
+$mkLog = Join-Path $PSScriptRoot 'run-log.txt'
+try {
+    if ((Test-Path $mkLog) -and ((Get-Item $mkLog).Length -gt 2MB)) { Remove-Item $mkLog -Force -ErrorAction SilentlyContinue }
+    Start-Transcript -Path $mkLog -Append -Force | Out-Null
+} catch { }
+trap {
+    $mkMsg = '启动脚本异常：' + $_.Exception.Message
+    Write-Host $mkMsg -ForegroundColor Red
+    try { Add-Content -Path $mkLog -Value ('[TRAP] ' + $mkMsg) -Encoding UTF8 } catch { }
+    Write-Host '把安装目录下的 run-log.txt 发回给整合包作者即可排查。' -ForegroundColor Yellow
+    Read-Host '按回车退出'
+    exit 1
+}
+
 $root     = $PSScriptRoot
 $mc       = Join-Path $root 'game\.minecraft'
 $java     = Join-Path $root 'jdk\jdk-17.0.21+9\bin\javaw.exe'
 if ($env:MC_CONSOLE -eq '1') { $java = $java -replace 'javaw\.exe$','java.exe' }
 if (-not (Test-Path $java)) { Write-Host ('[错误] 找不到自带的 Java: ' + $java) -ForegroundColor Red; Write-Host '请确认整合包解压完整，或改用 install 版安装器。' -ForegroundColor Yellow; Read-Host '按回车退出'; exit 1 }
+
+# 精简版运行时（jlink 裁剪）的症状就是：窗口一闪就没、连 logs 文件夹都不生成。
+# 这里提前拦下来，别让人对着黑屏猜。
+$jdkHome = Join-Path $root 'jdk\jdk-17.0.21+9'
+$modSize = 0
+try { $modSize = (Get-Item (Join-Path $jdkHome 'lib\modules')).Length } catch { $modSize = 0 }
+$jmodCount = 0
+try { $jmodCount = @(Get-ChildItem (Join-Path $jdkHome 'jmods') -Filter *.jmod -ErrorAction SilentlyContinue).Count } catch { $jmodCount = 0 }
+if ($modSize -lt 80MB -or $jmodCount -lt 50) {
+    Write-Host '[错误] 自带的 Java 是精简版（jlink 裁剪过），缺模块会让游戏启动瞬间退出、连 logs 都不会生成。' -ForegroundColor Red
+    Write-Host ('  当前 lib\modules = ' + [math]::Round($modSize / 1MB, 1) + ' MB（完整版约 123 MB），jmods = ' + $jmodCount + ' 个（完整版 71 个）') -ForegroundColor Yellow
+    Write-Host '  解决：用房主给的「jdk-17完整版.zip」解压，覆盖安装目录里的 jdk 文件夹，然后重新启动游戏。' -ForegroundColor Yellow
+    Read-Host '按回车退出'
+    exit 1
+}
 # 临时目录：解压/缓存全部放在整合包自己的 tmp 下，不依赖任何本机绝对路径
 $tmpDir = Join-Path $root 'tmp'
 if (-not (Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null }
