@@ -28,6 +28,7 @@ $Root = (Resolve-Path $Root).Path
 
 # 屏幕照常打印，同时把所有提示追加到 run-log.txt —— 窗口被关掉也还能事后查
 $script:mkLogPath = Join-Path $Root 'run-log.txt'
+$script:mkLastCurlCode = 0
 
 # 共享写：允许别的进程（另一个启动器实例、游戏窗口）同时拥有这个文件句柄。
 # 直接用 Add-Content 会在文件被占用时抛「正由另一进程使用」，这里改 FileShare.ReadWrite。
@@ -115,12 +116,17 @@ function Get-CurlPath {
 }
 
 # .NET 的 TLS 栈在本机对 github 常报「基础连接已经关闭」，curl.exe 反而正常，所以优先用 curl。
-function Get-TextViaCurl([string]$url, [int]$TimeoutSec = 10, [int]$ConnectSec = 8) {
+function Get-TextViaCurl([string]$url, [int]$TimeoutSec = 10, [int]$ConnectSec = 8, [switch]$ForceV4) {
     try {
         $c = Get-CurlPath
-        $out = & $c -sS -L --max-time $TimeoutSec --connect-timeout $ConnectSec $url 2>$null
+        if ($ForceV4) {
+            $out = & $c -4 -sS -L --max-time $TimeoutSec --connect-timeout $ConnectSec $url 2>$null
+        } else {
+            $out = & $c -sS -L --max-time $TimeoutSec --connect-timeout $ConnectSec $url 2>$null
+        }
+        $script:mkLastCurlCode = $LASTEXITCODE
         if ($LASTEXITCODE -eq 0 -and $out) { return ([string]::Join("`n", @($out))) }
-    } catch { }
+    } catch { $script:mkLastCurlCode = -1 }
     return $null
 }
 
@@ -256,6 +262,8 @@ if ($ManifestUrl -match '^https?://') {
                 $srcUrl = Get-SourceUrl $pfx $ManifestUrl
                 $u = $srcUrl + $(if ($ManifestUrl -match '\?') { '&' } else { '?' }) + 't=' + ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) + '-' + $round + '-' + $attempt
                 $txt = Get-TextViaCurl $u $tmo $cto
+                if (-not $txt) { $txt = Get-TextViaOther $u }   # curl 失败再换 WinHTTP 栈试一次
+                if (-not $txt -and $pfx -eq 'OSS') { $txt = Get-TextViaCurl $u $tmo $cto -ForceV4 }   # 再强制 IPv4 试一次（IPv6 路由坏时有用）
                 $obj = ConvertTo-Manifest $txt
                 if ($obj -and $obj.build) {
                     $manifest = $obj
@@ -267,7 +275,7 @@ if ($ManifestUrl -match '^https?://') {
             if ($manifest) { break }
             if ($script:mkLogPath) {
                 $pfxLabel = $(if ($pfx) { $pfx } else { 'GitHub 直连' })
-                Append-Shared $script:mkLogPath ('[' + (Get-Date -Format 'HH:mm:ss') + '] 清单源失败：' + $pfxLabel + '（第 ' + $round + ' 轮）')
+                Append-Shared $script:mkLogPath ('[' + (Get-Date -Format 'HH:mm:ss') + '] 清单源失败：' + $pfxLabel + '（第 ' + $round + ' 轮，curl exit=' + $script:mkLastCurlCode + '）')
             }
         }
         if (-not $manifest -and $round -lt 2) { Start-Sleep -Seconds 2 }
@@ -450,3 +458,4 @@ if ($modTasks.Count -gt 0) { Write-Host ("额外内容：已检查 " + $modTasks
 Write-Host '游戏即将启动（首次拿到新模组会慢 20~40 秒）。' -ForegroundColor Gray
 Write-Host ''
 exit 0
+
