@@ -58,6 +58,7 @@ $allowed = @(
     '^game/\.minecraft/millenaire',
     '^launch-game\.ps1$',
     '^check-update\.ps1$',
+    '^net-diag\.ps1$',
     '^[^/]+\.bat$',
     '^README\.md$',
     '^MODS\.md$',
@@ -164,6 +165,27 @@ if (Test-Path $manifestPath) {
 }
 $json = $manifest | ConvertTo-Json -Depth 8
 [System.IO.File]::WriteAllText($manifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+
+# 自检：清单必须是合法 JSON，且不含非法字符（曾因中文乱码/半个字符导致客户端 ConvertFrom-Json 报「传入的对象无效」）
+function Test-ManifestOk([string]$path) {
+    try {
+        $raw = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
+        if ($raw.IndexOf([char]0xFFFD) -ge 0) { return $false }
+        $null = $raw | ConvertFrom-Json
+        return $true
+    } catch { return $false }
+}
+if (-not (Test-ManifestOk $manifestPath)) {
+    Write-Host '警告：生成的清单不是合法 JSON（多因中文乱码），自动改用 ASCII 说明重写…' -ForegroundColor Yellow
+    $manifest['notes'] = 'update (notes auto-sanitized)'
+    if ($manifest['modpacks']) {
+        foreach ($mp in @($manifest['modpacks'])) { $mp['title'] = [string]$mp['id']; $mp['notes'] = "$($mp['id']) modpack" }
+    }
+    $json = $manifest | ConvertTo-Json -Depth 8
+    [System.IO.File]::WriteAllText($manifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    if (-not (Test-ManifestOk $manifestPath)) { throw '清单自检失败：写入后仍不是合法 JSON，已中止发布。' }
+    Write-Host '已用 ASCII 说明重写清单并通过自检。' -ForegroundColor Yellow
+}
 Write-Host ("清单：" + $manifestPath)
 
 if ($DryRun -or -not $Upload) {

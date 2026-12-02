@@ -8,6 +8,8 @@ if (-not $OutFile) { $OutFile = Join-Path $root 'net-log.txt' }
 
 $lines = New-Object System.Collections.Generic.List[string]
 function W([string]$t, [string]$color = 'Gray') {
+    # 颜色参数容错：非法值退回 Gray，绝不能因为显示问题把整段诊断搞崩
+    try { $null = [System.ConsoleColor]$color } catch { $color = 'Gray' }
     Write-Host $t -ForegroundColor $color
     $lines.Add(('[' + (Get-Date -Format 'HH:mm:ss') + '] ' + $t))
 }
@@ -125,7 +127,7 @@ if (Test-Path $rl) {
 }
 W ''
 W '============================================================'
-W '  诊断结束，结果已写入：' + $OutFile
+W ('  诊断结束，结果已写入：' + $OutFile)
 W '  把 net-log.txt 发给作者即可定位问题。'
 W '============================================================'
 

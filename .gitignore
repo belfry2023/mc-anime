@@ -149,3 +149,22 @@ game/.minecraft/config/fcp-team-lock.json
 
 tools/oss-keys.local.ps1
 /run-log.txt
+
+# ---- 开发期临时产物（2026-12 清理后统一忽略）----
+/shot-*.png
+/screenshot*.png
+/tmp_*
+/run-log.txt
+/net-log.txt
+/update-log.txt
+/update-last-seen.txt
+/server-run*.log
+/server-run*.err
+/bat-test/
+/server-test*/
+/dist/mc-anime-client/
+/dist/oss-sandbox/
+/dist/setup-test2/
+/dist/verify-install/
+/dist/*.log
+/downloads/
