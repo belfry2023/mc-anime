@@ -1,6 +1,6 @@
 {
   "unreadable_models": "keep_model",
-  "skeleton_overlay": true,
+  "skeleton_overlay": false,
   "epic_fight_items": true,
   "hide_model_weapons_open": true,
   "hide_model_weapons_encrypted": true,

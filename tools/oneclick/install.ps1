@@ -10,7 +10,7 @@ param(
     [string]$Root = '',
     [string]$LocalZip = '',                              # 已有本地 zip 时直接用（不再下载）
     [string]$ZipUrl = 'https://mc-anime.oss-cn-hangzhou.aliyuncs.com/mc-anime-client.zip',
-    [string]$ExpectedSha256 = '6D875E403CC0A27FE5A2265018D53A10B77F3471598F58531B42843734F9F02D',
+    [string]$ExpectedSha256 = '03DB28E3F73CA65D8C05AFC61627519903F64B8D13CEB4431CC119F378D5846B',
     [string]$Nick = '',
     [int]$MemoryGB = 0,
     [switch]$Yes,
@@ -93,12 +93,24 @@ else {
 }
 
 # ---------- 3. 校验 ----------
-if (-not $SkipHash -and $ExpectedSha256) {
+# 优先用服务器上的 sha256 清单（这样房主换新整包时不必重新发这个脚本）
+$expect = $ExpectedSha256
+try {
+    $shaUrl = ($ZipUrl -replace '/[^/]+$', '/') + 'client-zip.sha256'
+    if ($curl) {
+        $remote = (& $curl -sS -m 15 "$shaUrl`?t=$([DateTime]::UtcNow.Ticks)" 2>$null) -join ''
+        if ($remote -match '([0-9A-Fa-f]{64})') { $expect = $Matches[1]; Ok '已从服务器取到最新校验值' }
+    } else {
+        $remote = (Invoke-WebRequest -Uri $shaUrl -UseBasicParsing -TimeoutSec 15).Content
+        if ($remote -match '([0-9A-Fa-f]{64})') { $expect = $Matches[1]; Ok '已从服务器取到最新校验值' }
+    }
+} catch { }
+if (-not $SkipHash -and $expect) {
     Step '校验文件完整性（约 10~30 秒）'
     $sha = (Get-FileHash $zip -Algorithm SHA256).Hash
-    if ($sha.ToUpperInvariant() -ne $ExpectedSha256.ToUpperInvariant()) {
+    if ($sha.ToUpperInvariant() -ne $expect.ToUpperInvariant()) {
         Warn ('校验不一致：实际 ' + $sha)
-        Warn ('期望 ' + $ExpectedSha256)
+        Warn ('期望 ' + $expect)
         Remove-Item $zip -Force -ErrorAction SilentlyContinue
         Die '安装包损坏（常见于下载中断）。已删除坏文件，请重新运行本脚本重下。'
     }
