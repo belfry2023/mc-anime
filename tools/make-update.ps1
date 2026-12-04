@@ -14,7 +14,8 @@ param(
     [switch]$Upload,
     [switch]$DryRun,
     [string]$Tag = 'v1.0.0',
-    [string]$Repo = 'belfry2023/mc-anime'
+    [string]$Repo = 'belfry2023/mc-anime',
+    [string[]]$ExtraDelete = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -95,6 +96,10 @@ foreach ($line in $lines) {
 
 $changed = $changed | Select-Object -Unique
 $deleted = $deleted | Select-Object -Unique
+foreach ($extra in $ExtraDelete) {
+    $e = ($extra -replace '\\', '/').Trim()
+    if ($e -and -not ($deleted -contains $e)) { $deleted.Add($e) }
+}
 
 Write-Host ("改动文件 " + @($changed).Count + " 个，删除 " + @($deleted).Count + " 个")
 foreach ($p in $changed) { Write-Host ("  + " + $p) -ForegroundColor Green }

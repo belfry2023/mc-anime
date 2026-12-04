@@ -83,6 +83,21 @@ try {
     Write-Host ('[键位] 跳过：' + $_.Exception.Message) -ForegroundColor DarkYellow
 }
 
+# ---- 启动前清理：女仆模型包的 .bak 垃圾（动辄上百份、每份 450KB）与已移除模组的残留包 ----
+try {
+    $packDir = Join-Path $mc 'tlm_custom_pack'
+    if (Test-Path $packDir) {
+        $junk = Get-ChildItem $packDir -Filter '.contract-fox-original-*.bak' -Force -ErrorAction SilentlyContinue
+        if ($junk) {
+            $mb = [math]::Round(($junk | Measure-Object Length -Sum).Sum / 1MB, 1)
+            $junk | Remove-Item -Force -ErrorAction SilentlyContinue
+            Write-Host ('[清理] 删除女仆模型备份垃圾 ' + $junk.Count + ' 个（' + $mb + ' MB）。') -ForegroundColor DarkGray
+        }
+        $jenny = Join-Path $packDir 'mc-anime-jenny.zip'
+        if (Test-Path $jenny) { Remove-Item $jenny -Force -ErrorAction SilentlyContinue }
+    }
+} catch { }
+
 $natives  = Join-Path $mc 'natives'
 $forgeVer = '1.20.1-forge-47.4.29'
 
