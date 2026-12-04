@@ -2,9 +2,9 @@
 [maid]
 	#This is a global config that applies to all maids: how often maids speak
 	#Range: 0 ~ 100
-	GlobalMaidSoundFrequency = 100
+	GlobalMaidSoundFrequency = 10
 	#This is a global config that applies to all maids: Whether or not to display chat bubbles
-	GlobalMaidShowChatBubble = true
+	GlobalMaidShowChatBubble = false
 	#The item that can tamed maid
 	#Use the registered name of the item directly or write tag name with # as prefix
 	MaidTamedItem = "minecraft:cake"
