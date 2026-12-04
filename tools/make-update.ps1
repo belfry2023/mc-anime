@@ -15,7 +15,7 @@ param(
     [switch]$DryRun,
     [string]$Tag = 'v1.0.0',
     [string]$Repo = 'belfry2023/mc-anime',
-    [string[]]$ExtraDelete = @()
+    [string]$ExtraDelete = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -96,10 +96,15 @@ foreach ($line in $lines) {
 
 $changed = $changed | Select-Object -Unique
 $deleted = $deleted | Select-Object -Unique
-foreach ($extra in $ExtraDelete) {
+
+# 用 List 重建（-File 传参时 $deleted 可能退化成字符串，直接 .Add 会报 null）
+$delList = New-Object System.Collections.Generic.List[string]
+foreach ($d in @($deleted)) { if ($d) { $delList.Add([string]$d) } }
+foreach ($extra in ($ExtraDelete -split '[;,]')) {
     $e = ($extra -replace '\\', '/').Trim()
-    if ($e -and -not ($deleted -contains $e)) { $deleted.Add($e) }
+    if ($e -and -not $delList.Contains($e)) { $delList.Add($e) }
 }
+$deleted = $delList
 
 Write-Host ("改动文件 " + @($changed).Count + " 个，删除 " + @($deleted).Count + " 个")
 foreach ($p in $changed) { Write-Host ("  + " + $p) -ForegroundColor Green }
