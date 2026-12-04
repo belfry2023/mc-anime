@@ -1,4 +1,4 @@
-﻿#Login information for epic fight patron server. Do not change these values manually
+#Login information for epic fight patron server. Do not change these values manually
 access_token = ""
 refresh_token = ""
 #Allowed Values: NULL, DISCORD, PATREON
