@@ -1,7 +1,7 @@
 // 剧情键盘交互（没有鼠标也能玩）
 // 数字键 1~9：选对话选项
-// J：跟最近的人说话 / 点亮最近的灯 / 合上簿子 / 右键碑
-// Shift+J：潜行版（在名字簿上落笔，划掉最近村民的名字）
+// 分号 ;：跟最近的人说话 / 点亮最近的灯 / 合上簿子 / 站到碑旁选结局
+// Shift + 分号 ;：潜行版（在名字簿上落笔，划掉最近村民的名字）
 // 说明：真正的注册在 startup_scripts/snipe_events.js（ForgeEvents 只在 startup 可见）
 global.mkStoryLastCmd = ''
 global.mkStoryLastAt = 0
@@ -59,7 +59,7 @@ global.mkStoryKey = function (event) {
 
     var cmd = null
     if (key >= 49 && key <= 57) cmd = 'mkpick' + (key - 48)      // 1~9
-    else if (key === 74) cmd = 'mkact'                            // J
+    else if (key === 59) cmd = 'mkact'                            // 分号 ;
     if (!cmd) return false
     return global.mkStorySend(cmd)
   } catch (err) {

@@ -66,7 +66,7 @@ var MK_CHAPTERS = [
     brief: '§7灯必须亮着。四盏灯，只亮了三盏。',
     steps: [
       { type: 'talk', node: 'ch1_taotao', text: '和灯塔下的老陶说话' },
-      { type: 'light', n: 4, text: '把四盏灯点亮（走过去，按 J 点亮最近的那盏；有鼠标右键也行）' },
+      { type: 'light', n: 4, text: '把四盏灯点亮（走过去，按 分号 ; 点亮最近的那盏；有鼠标右键也行）' },
       { type: 'kill', n: 4, tag: 'mk_silent', text: '击退缄默的巡礼者' },
       { type: 'talk', node: 'ch1_end', text: '回去找萤复命' }
     ]
@@ -96,7 +96,7 @@ var MK_CHAPTERS = [
     steps: [
       { type: 'talk', node: 'ch4_zhao', text: '听昭把话说完' },
       { type: 'boss', text: '别让星之魔女走出钟楼（誓约之证会自动把她招来）', gate: { item: 'minecraft:nether_star', n: 1, label: '誓约之证' } },
-      { type: 'ending', text: '走到四块碑前，按 J 选你站得最近的那一块（右键也行）' }
+      { type: 'ending', text: '走到四块碑前，按 分号 ; 选你站得最近的那一块（右键也行）' }
     ]
   }
 ]
@@ -312,8 +312,8 @@ function mkAct(p, act) {
     mkGiveBook(p)
     mkSetStep(p, 1)
     mkSay(p, '§7簿子很沉。最后一页是空的。')
-    mkSay(p, '§7拿着簿子——§f按 J§7＝合上簿子（不划）；§fShift+J§7＝落笔，划掉离你最近的村民。')
-    mkSay(p, '§7（簿子在你物品栏里。没有鼠标也能玩：J / Shift+J。）')
+    mkSay(p, '§7拿着簿子——§f按 分号 ;§7＝合上簿子（不划）；§fShift + 分号 ;§7＝落笔，划掉离你最近的村民。')
+    mkSay(p, '§7（簿子在你物品栏里。没有鼠标也能玩：J / Shift + 分号 ;。）')
     return
   }
   if (act === 'afterGraves') { mkSetStep(p, 1); mkHud(p); return }
@@ -376,8 +376,8 @@ function mkLedger(p, name) {
 }
 
 // ---------------- 键盘交互（没有鼠标也能玩） ----------------
-// 按 J：当前该做什么就做什么（走近 NPC 说话 / 点亮最近的灯 / 合上簿子 / 右键碑）
-// Shift+J：潜行版（划名字）
+// 按 分号 ;：当前该做什么就做什么（走近 NPC 说话 / 点亮最近的灯 / 合上簿子 / 右键碑）
+// Shift + 分号 ;：潜行版（划名字）
 function mkInteract(p) {
   var step = mkCurStep(p)
   if (!step) {
@@ -391,7 +391,7 @@ function mkInteract(p) {
   if (step.type === 'ledger') {
     if (!sneak) {
       if (mkHasItem(p, 'minecraft:written_book')) { mkLedger(p, 'none') }
-      else { p.tell('\u00a77先拿着那本名字簿（在物品栏里），再按 J。') }
+      else { p.tell('\u00a77先拿着那本名字簿（在物品栏里），再按 分号 ;。') }
       return
     }
     var nm = mkEraseNearestName(p)
@@ -425,7 +425,7 @@ function mkInteractLight(p) {
   }
   if (!best) { p.tell('\u00a77四盏灯都已经亮了。') ; return }
   if (bestD > 400) {
-    p.tell('\u00a77灯在 ' + Math.round(Math.sqrt(bestD)) + ' 格外。走近一点再按 J。')
+    p.tell('\u00a77灯在 ' + Math.round(Math.sqrt(bestD)) + ' 格外。走近一点再按 分号 ;。')
     return
   }
   var dim = String(p.level.dimension)
@@ -450,7 +450,7 @@ function mkEraseNearestName(p) {
   return null
 }
 
-// 右键（或按 J）四块碑中离你最近的那块
+// 右键（或按 分号 ;）四块碑中离你最近的那块
 function mkInteractEnding(p) {
   var bestKey = null, bestD = 1e9
   for (var i = 0; i < MK_ENDING_BLOCKS.length; i++) {
@@ -462,7 +462,7 @@ function mkInteractEnding(p) {
   }
   if (!bestKey) { p.tell('\u00a77碑还没立起来。') ; return }
   if (bestD > 100) {
-    p.tell('\u00a77碑在 ' + Math.round(Math.sqrt(bestD)) + ' 格外。走近一点再按 J。')
+    p.tell('\u00a77碑在 ' + Math.round(Math.sqrt(bestD)) + ' 格外。走近一点再按 分号 ;。')
     return
   }
   mkEnding(p, bestKey)
@@ -996,7 +996,7 @@ function mkPlaceEndings(p) {
   }
   mkSay(p, '§7四块碑立在你周围：')
   for (var k = 0; k < 4; k++) mkSay(p, '§7  ' + MK_ENDING_BLOCKS[k].label)
-  mkSay(p, '§7按 J 选你站得最近的那一块，就是你的答案。')
+  mkSay(p, '§7按 分号 ; 选你站得最近的那一块，就是你的答案。')
 }
 
 function mkTryEndingBlock(p, bx, by, bz) {

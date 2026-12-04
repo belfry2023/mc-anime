@@ -58,7 +58,9 @@ global.mkSquadKey = function (event) {
     if (!mc || !mc.player || mc.screen != null) return false
 
     // GLFW 修饰位：SHIFT=1, CONTROL=2, ALT=4, SUPER=8
-    var shift = ((mods | 0) & 1) !== 0
+        // 只接受 Shift 作为「技能」修饰键；Ctrl/Alt 组合交给别的模组（如 SexMod 的 Ctrl+KP5）
+    if (((mods | 0) & 6) !== 0) return false
+var shift = ((mods | 0) & 1) !== 0
     var cmd = null
     switch (key) {
       case 321: cmd = shift ? 'mksq skill saint' : 'mksq ult saint'; break

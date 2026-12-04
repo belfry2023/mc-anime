@@ -63,14 +63,20 @@ try {
             }
             if ($l -match '^key_key\.mc_anime\.') { $changed = $true; continue }
             if ($l -match '^key_key\.sexmod\.customize:key\.keyboard\.keypad\.5$') {
-                $out.Add('key_key.sexmod.customize:key.keyboard.keypad.5:CONTROL'); $changed = $true; continue
+                $out.Add('key_key.sexmod.customize:key.keyboard.unknown'); $changed = $true; continue
+            }
+            if ($l -match '^key_key\.structurize\.move_up:') {
+                $out.Add('key_key.structurize.move_up:key.keyboard.page.up'); $changed = $true; continue
+            }
+            if ($l -match '^key_key\.structurize\.move_down:') {
+                $out.Add('key_key.structurize.move_down:key.keyboard.page.down'); $changed = $true; continue
             }
             $out.Add($l)
         }
         if ($changed) {
             Copy-Item $opt ($opt + '.bak') -Force
             [System.IO.File]::WriteAllLines($opt, $out, (New-Object System.Text.UTF8Encoding($false)))
-            Write-Host '[键位] 已清理 CustomNPCs 场景键 / SexMod 小键盘冲突。' -ForegroundColor DarkGray
+            Write-Host '[键位] 已清理：CustomNPCs 场景键 / SexMod 小键盘键 / Structurize 小键盘 +- 移到 PageUp/PageDown。' -ForegroundColor DarkGray
         }
     }
 } catch {
