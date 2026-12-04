@@ -9,6 +9,7 @@
   var Living = Java.loadClass('net.minecraft.world.entity.LivingEntity')
   var Stats = Java.loadClass('cn.blockforge.touhou_little_maid_personality.emotion.MaidStatsStore')
   var maidId = 'touhou_little_maid:maid'
+  var DOWNED = {}
   var names = { saint: '圣女', star: '斯塔·柏', fox: '新春纸板狐', magic: '魔法女仆' }
   var ULT = { saint: 1200, star: 1200, fox: 1000, magic: 900 }
 
@@ -331,13 +332,27 @@
     var v = m.getDeltaMovement()
     m.setDeltaMovement(0, Math.max(-0.2, v.y), 0)
     try {
-      if (p.isShiftKeyDown() && p.distanceToEntity(m) <= 4) d.putInt('mkRevive', d.getInt('mkRevive') + 5)
+      var sneaking = false
+      try {
+        sneaking = p.isShiftKeyDown() || p.isCrouching()
+      } catch (err) {
+        sneaking = p.isShiftKeyDown()
+      }
+      if (sneaking && p.distanceToEntity(m) <= 6) d.putInt('mkRevive', d.getInt('mkRevive') + 5)
     } catch (err) {}
     if (d.getInt('mkRevive') >= 100 || t >= d.getLong('mkDownEnd')) revive(m, p)
   }
   function revive(m, p) {
     var d = m.persistentData
+    try {
+      m.removeEffect(MobEffects.MOVEMENT_SLOWDOWN)
+      m.removeEffect(MobEffects.WEAKNESS)
+      m.removeEffect(MobEffects.DIG_SLOWDOWN)
+    } catch (errEff2) {}
     m.removeTag('mk_down')
+    try {
+      delete DOWNED[String(m.uuid)]
+    } catch (errUnreg) {}
     try {
       m.setNoAi(false)
     } catch (err) {}
@@ -347,12 +362,16 @@
     fx.play(m, 'phase', null, p)
     if (p) p.tell('§a' + names[s.roleOf(m)] + ' 重新站起来了。')
   }
-  function death(ev) {
-    var e = ev.entity
-    if (String(e.type) !== maidId || !s.roleOf(e) || e.tags.contains('mk_down')) return false
-    var src = ev.source
-    if (src.is(Types.GENERIC_KILL) || src.is(Types.FELL_OUT_OF_WORLD)) return false
-    ev.setCanceled(true)
+  var MobEffects = Java.loadClass('net.minecraft.world.effect.MobEffects')
+  var MobEffectInstance = Java.loadClass('net.minecraft.world.effect.MobEffectInstance')
+
+  function down(e) {
+    if (e.tags.contains('mk_down')) {
+      try {
+        e.setNoAi(false)
+      } catch (errAi0) {}
+      return false
+    }
     var d = e.persistentData,
       t = clock(e)
     e.setHealth(1)
@@ -360,12 +379,28 @@
     d.putLong('mkDownEnd', t + 600)
     d.putInt('mkRevive', 0)
     try {
-      e.setNoAi(true)
-    } catch (err) {}
+      DOWNED[String(e.uuid)] = e
+    } catch (errReg) {}
+    try {
+      e.setNoAi(false)
+    } catch (errAi) {}
+    try {
+      e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 620, 3, false, false, true))
+      e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 620, 2, false, false, true))
+      e.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 620, 2, false, false, true))
+    } catch (errEff) {}
     var p = e.getOwner()
     fx.play(e, 'ward', null, p)
-    if (p) p.tell('§c' + names[s.roleOf(e)] + ' 倒下了！靠近她按住 Shift 5 秒救起（30 秒后自行苏醒）。')
+    if (p) p.tell('\u00a7c' + names[s.roleOf(e)] + ' is badly hurt! Hold Shift near her 5s to revive (auto recover in 30s).')
     return true
+  }
+  function death(ev) {
+    var e = ev.entity
+    if (String(e.type) !== maidId || !s.roleOf(e) || e.tags.contains('mk_down')) return false
+    var src = ev.source
+    if (src.is(Types.GENERIC_KILL) || src.is(Types.FELL_OUT_OF_WORLD)) return false
+    ev.setCanceled(true)
+    return down(e)
   }
   function hurt(ev) {
     var e = ev.entity
@@ -377,6 +412,11 @@
     if (role) {
       var pct = e.persistentData.getInt('mkBondPct')
       if (pct > 0) ev.setAmount(ev.amount * (1 - pct / 200))
+      // 致命伤直接转倒地：不依赖 LivingDeathEvent 是否被取消（其它模组可能插手）
+      if (!e.tags.contains('mk_down') && e.health - ev.amount <= 1) {
+        ev.setAmount(0)
+        down(e)
+      }
       return
     }
     if (!e.isPlayer()) return
@@ -471,9 +511,61 @@
     label: label
   }
 
+  function nearestPlayerTo(m) {
+    var best = null,
+      bd = 1e9
+    try {
+      m.level.players.forEach(function (q) {
+        var dd = q.distanceToEntity(m)
+        if (dd < bd) {
+          bd = dd
+          best = q
+        }
+      })
+    } catch (errNp) {}
+    return best
+  }
+
   ServerEvents.tick(function (ev) {
     var server = ev.server
     if (!server || server.tickCount % 5 !== 0) return
+    // 兜底：所有登记过的倒地女仆，不管她是否还在小队名单里，都要走计时/救援
+    try {
+      Object.keys(DOWNED).forEach(function (uid) {
+        var m = DOWNED[uid]
+        if (!m) {
+          delete DOWNED[uid]
+          return
+        }
+        if (!m.tags.contains('mk_down')) {
+          delete DOWNED[uid]
+          return
+        }
+        var p = m.getOwner()
+        if (!p || !p.isPlayer || !p.isPlayer()) p = nearestPlayerTo(m)
+        downed(m, p)
+      })
+    } catch (errSweep) {
+      console.error('[MKSQ] sweep error: ' + errSweep)
+    }
+    // 兼容旧版本留下的倒地（服务器重启后登记表是空的）：玩家附近 32 格内补登记
+    if (server.tickCount % 40 === 0) {
+      try {
+        server.players.forEach(function (p) {
+          j.area(p, p.x, p.y, p.z, 32).forEach(function (e) {
+            if (String(e.type) !== maidId) return
+            if (!e.tags.contains('mk_down')) return
+            var uid = String(e.uuid)
+            if (DOWNED[uid]) return
+            DOWNED[uid] = e
+            try {
+              e.setNoAi(false)
+            } catch (errAi2) {}
+            p.tell('§7[小队] 发现一名旧的倒地女仆，已接管救援。')
+          })
+        })
+      } catch (errAdopt) {}
+    }
     server.players.forEach(function (p) {
       var md = mode(p)
       var domainEnd = 0
@@ -602,6 +694,109 @@
     node.then(ultNode)
     node.then(skillNode)
     event.register(node)
+
+  // ===== /mkdiag : ASCII 诊断，用来确认真实 entity id 与倒地状态 =====
+  event.register(
+    event.commands.literal('mkdiag').executes(function (ctx) {
+      try {
+        var p = ctx.source.playerOrException
+        p.tell('\u00a77[hooks] ' + (global.mkComboHooks ? 'registered' : 'MISSING'))
+        p.tell('\u00a77[downed registry] ' + Object.keys(DOWNED).length)
+        var box = p.boundingBox.inflate(32)
+        var raw = p.level.getEntitiesWithin(box)
+        p.tell('\u00a77[entities within 32] ' + (raw ? raw.length : 'null'))
+        var hist = {}
+        var maids = []
+        for (var i = 0; i < (raw ? raw.length : 0); i++) {
+          var e = raw[i]
+          var k = String(e.type)
+          hist[k] = (hist[k] || 0) + 1
+          if (k.indexOf('maid') >= 0) maids.push(e)
+        }
+        var keys = Object.keys(hist).sort(function (a, b) {
+          return hist[b] - hist[a]
+        })
+        p.tell(
+          '\u00a77[types] ' +
+            keys
+              .slice(0, 10)
+              .map(function (k) {
+                return k + ' x' + hist[k]
+              })
+              .join(', ')
+        )
+        p.tell('\u00a77[maid-like] ' + maids.length + '  (maidId const = ' + maidId + ')')
+        for (var n = 0; n < Math.min(6, maids.length); n++) {
+          var m = maids[n]
+          var d = m.persistentData
+          var own = null
+          try {
+            own = m.getOwner()
+          } catch (errOwn) {}
+          p.tell(
+            '\u00a7e' +
+              String(m.type) +
+              ' hp=' +
+              Math.round(m.health) +
+              '/' +
+              Math.round(m.maxHealth) +
+              ' down=' +
+              (m.tags.contains('mk_down') ? 'YES' : 'no') +
+              ' noAi=' +
+              (m.isNoAi() ? 'on' : 'off') +
+              ' rescue=' +
+              d.getInt('mkRevive') +
+              ' left=' +
+              Math.max(0, Math.round((d.getLong('mkDownEnd') - clock(m)) / 20)) +
+              's owner=' +
+              (own ? String(own.name) : 'null')
+          )
+        }
+      } catch (errDiag) {
+        console.error('[MKSQ] mkdiag error: ' + errDiag)
+      }
+      return 1
+    })
+  )
+
+
+  event.register(
+    event.commands.literal('mkcombo').executes(function (ctx) {
+      try {
+        var p = ctx.source.playerOrException
+        p.tell('§7===== 小队诊断 =====')
+        p.tell('§7comboHooks: ' + (global.mkComboHooks ? 'registered' : 'MISSING'))
+        p.tell('§7倒地登记表: ' + Object.keys(DOWNED).length + ' 个')
+        var md = 0
+        var area = j.area(p, p.x, p.y, p.z, 32)
+        area.forEach(function (e) {
+          if (String(e.type) !== maidId) return
+          md++
+          var d = e.persistentData
+          p.tell(
+            '§e- ' +
+              e.uuid +
+              ' §7hp=' +
+              Math.round(e.health) +
+              '/' +
+              Math.round(e.maxHealth) +
+              ' 倒地=' +
+              (e.tags.contains('mk_down') ? 'YES' : 'no') +
+              ' 救援=' +
+              d.getInt('mkRevive') +
+              '/100 余下=' +
+              Math.max(0, Math.round((d.getLong('mkDownEnd') - clock(e)) / 20)) +
+              's AI=' +
+              (e.isNoAi ? (e.isNoAi() ? 'off' : 'on') : '?')
+          )
+        })
+        p.tell('§732 格内女仆数: ' + md)
+      } catch (errCmd) {
+        console.error('[MKSQ] mkcombo error: ' + errCmd)
+      }
+      return 1
+    })
+  )
   })
 
   global.mkComboHooks = { hurt: hurt, death: death }

@@ -1,15 +1,24 @@
-// 小队连携：倒地救援 / 羁绊减伤 / 绝对守护（服务端处理器在 squad_combo.js）
-;(function () {
-  var events = { LivingHurtEvent: 'hurt', LivingDeathEvent: 'death' }
+﻿// Squad combo bridge: LivingHurtEvent / LivingDeathEvent -> global.mkComboHooks
+// (server-side implementation lives in server_scripts/squad_combo.js)
+// NOTE: keep this file ASCII-only; non-ASCII comments here previously got mangled
+// into a single line and swallowed the whole IIFE (hooks never registered).
+
+(function () {
+  var events = {
+    LivingHurtEvent: 'hurt',
+    LivingDeathEvent: 'death'
+  }
+
   Object.keys(events).forEach(function (name) {
     ForgeEvents.onEvent('net.minecraftforge.event.entity.living.' + name, function (e) {
-      if (e.entity.level.isClientSide()) return
-      var h = global.mkComboHooks
-      if (!h) return
       try {
+        if (!e || !e.entity) return
+        if (e.entity.level.isClientSide()) return
+        var h = global.mkComboHooks
+        if (!h || typeof h[events[name]] !== 'function') return
         h[events[name]](e)
       } catch (error) {
-        console.error('[小队连携] ' + name + ' ' + error)
+        console.error('[MKCOMBO] ' + name + ' error: ' + error)
       }
     })
   })
