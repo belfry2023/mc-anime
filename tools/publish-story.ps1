@@ -14,6 +14,11 @@ Write-Host '[2/7] 同步到 payload'
 $src = 'game\.minecraft\kubejs\server_scripts'
 $dst = 'dist\release\payload\game\.minecraft\kubejs\server_scripts'
 Copy-Item (Join-Path $src 'story.js') (Join-Path $dst 'story.js') -Force
+foreach ($sub in @('client_scripts', 'startup_scripts')) {
+    $sd = Join-Path 'game\.minecraft\kubejs' $sub
+    $dd = Join-Path 'dist\release\payload\game\.minecraft\kubejs' $sub
+    if (Test-Path $sd) { if (-not (Test-Path $dd)) { New-Item -ItemType Directory -Path $dd -Force | Out-Null }; robocopy $sd $dd /E /NFL /NDL /NJH /NJS /NP | Out-Null }
+}
 foreach ($doc in @('游戏主线剧情-长篇.md', '游戏主线剧情.md')) {
     $p = Join-Path $root $doc
     if (Test-Path $p) { Copy-Item $p (Join-Path $root "dist\release\payload\$doc") -Force }

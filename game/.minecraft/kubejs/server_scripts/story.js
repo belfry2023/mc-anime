@@ -66,7 +66,7 @@ var MK_CHAPTERS = [
     brief: '§7灯必须亮着。四盏灯，只亮了三盏。',
     steps: [
       { type: 'talk', node: 'ch1_taotao', text: '和灯塔下的老陶说话' },
-      { type: 'light', n: 4, text: '把四盏灯点亮（走过去，右键那盏灯）' },
+      { type: 'light', n: 4, text: '把四盏灯点亮（走过去，按 J 点亮最近的那盏；有鼠标右键也行）' },
       { type: 'kill', n: 4, tag: 'mk_silent', text: '击退缄默的巡礼者' },
       { type: 'talk', node: 'ch1_end', text: '回去找萤复命' }
     ]
@@ -96,7 +96,7 @@ var MK_CHAPTERS = [
     steps: [
       { type: 'talk', node: 'ch4_zhao', text: '听昭把话说完' },
       { type: 'boss', text: '别让星之魔女走出钟楼（誓约之证会自动把她招来）', gate: { item: 'minecraft:nether_star', n: 1, label: '誓约之证' } },
-      { type: 'ending', text: '走到四块碑前，右键选择你的结局' }
+      { type: 'ending', text: '走到四块碑前，按 J 选你站得最近的那一块（右键也行）' }
     ]
   }
 ]
@@ -262,13 +262,35 @@ function mkShowNode(p, id) {
     for (var k = 0; k < node.options.length; k++) {
       mkClick(p, '§7[' + (k + 1) + '] §f' + node.options[k].text, '/mkpick' + (k + 1))
     }
+    mkExpectPick(p, 1200)
+    p.tell('§8（没有鼠标也没关系：直接按键盘上的数字键 §f1~§8' + node.options.length + ' 选）')
   }
 }
 
-function mkPick(p, n) {
+// 对话选项的“开窗期”：只有这期间按数字键才算选选项，避免平时按 1~9 刷屏
+function mkExpectPick(p, ticks) {
+  try { mkD(p).putLong('mkPickUntil', (p.server.tickCount | 0) + ticks) } catch (e) { }
+}
+
+function mkPickOpen(p) {
+  var until = 0
+  try { until = mkD(p).getLong('mkPickUntil') } catch (e) { until = 0 }
+  return until > (p.server.tickCount | 0)
+}
+
+function mkPickClear(p) {
+  try { mkD(p).putLong('mkPickUntil', 0) } catch (e) { }
+}
+
+function mkPick(p, n, force) {
+  if (!force && !mkPickOpen(p)) return
   var id = mkD(p).getString('mkNode')
   var node = MK_NODES[id]
-  if (!node || !node.options || !node.options[n - 1]) { p.tell('§c没有这个选项。'); return }
+  if (!node || !node.options || !node.options[n - 1]) {
+    if (force) p.tell('§c没有这个选项。')
+    return
+  }
+  mkPickClear(p)
   var opt = node.options[n - 1]
   if (opt.next) { mkShowNode(p, opt.next); return }
   if (opt.act) { mkAct(p, opt.act); return }
@@ -290,8 +312,8 @@ function mkAct(p, act) {
     mkGiveBook(p)
     mkSetStep(p, 1)
     mkSay(p, '§7簿子很沉。最后一页是空的。')
-    mkSay(p, '§7拿着簿子——§f右键§7＝合上簿子（不划）；§f潜行+右键§7＝落笔，划掉离你最近的村民。')
-    mkSay(p, '§7（簿子在你物品栏里。对着空气右键也行。）')
+    mkSay(p, '§7拿着簿子——§f按 J§7＝合上簿子（不划）；§fShift+J§7＝落笔，划掉离你最近的村民。')
+    mkSay(p, '§7（簿子在你物品栏里。没有鼠标也能玩：J / Shift+J。）')
     return
   }
   if (act === 'afterGraves') { mkSetStep(p, 1); mkHud(p); return }
@@ -351,6 +373,99 @@ function mkLedger(p, name) {
   mkSay(p, '§7你写下「' + name + '」，然后有一瞬间想不起自己写的是谁。')
   mkSetStep(p, 2)
   mkHud(p)
+}
+
+// ---------------- 键盘交互（没有鼠标也能玩） ----------------
+// 按 J：当前该做什么就做什么（走近 NPC 说话 / 点亮最近的灯 / 合上簿子 / 右键碑）
+// Shift+J：潜行版（划名字）
+function mkInteract(p) {
+  var step = mkCurStep(p)
+  if (!step) {
+    p.tell('\u00a77（现在没有需要做的事。往前走，看看有没有人在等你。）')
+    return
+  }
+  var sneak = false
+  try { sneak = !!p.isShiftKeyDown() } catch (e) { }
+  if (step.type === 'talk') { mkAutoTalk(p, true); return }
+  if (step.type === 'light') { mkInteractLight(p); return }
+  if (step.type === 'ledger') {
+    if (!sneak) {
+      if (mkHasItem(p, 'minecraft:written_book')) { mkLedger(p, 'none') }
+      else { p.tell('\u00a77先拿着那本名字簿（在物品栏里），再按 J。') }
+      return
+    }
+    var nm = mkEraseNearestName(p)
+    if (!nm) { p.tell('\u00a77附近没有可以划掉的名字。') ; return }
+    mkLedger(p, nm)
+    return
+  }
+  if (step.type === 'ending') { mkInteractEnding(p); return }
+  if (step.type === 'kill') {
+    var left = step.n - mkNum(p, 'kills_' + step.tag)
+    p.tell('\u00a77还有 ' + left + ' 只没清掉。它们会来找你。')
+    return
+  }
+  if (step.type === 'boss') { p.tell('\u00a77她就在钟楼里。别让她走出钟楼。') ; return }
+  p.tell('\u00a77（这一步不需要按键。）')
+}
+
+function mkDist2(p, x, y, z) {
+  var dx = p.x - x, dy = p.y - y, dz = p.z - z
+  return dx * dx + dy * dy + dz * dz
+}
+
+// 点亮离玩家最近的、还没点的那盏灯
+function mkInteractLight(p) {
+  var best = null, bestKey = null, bestD = 1e9
+  for (var i = 0; i < 4; i++) {
+    var pos = mkGetPos(p, 'lamp' + i)
+    if (!pos) continue
+    var d = mkDist2(p, pos.x, pos.y, pos.z)
+    if (d < bestD) { bestD = d; best = pos; bestKey = 'lamp' + i }
+  }
+  if (!best) { p.tell('\u00a77四盏灯都已经亮了。') ; return }
+  if (bestD > 400) {
+    p.tell('\u00a77灯在 ' + Math.round(Math.sqrt(bestD)) + ' 格外。走近一点再按 J。')
+    return
+  }
+  var dim = String(p.level.dimension)
+  p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + best.x + ' ' + best.y + ' ' + best.z + ' minecraft:sea_lantern keep')
+  mkD(p).putString('mkPos_' + bestKey, '')
+  mkLightUp(p)
+}
+
+// 把最近的村民名字划成（ ），返回名字
+function mkEraseNearestName(p) {
+  var list = p.level.getEntitiesWithin(p.boundingBox.inflate(32))
+  for (var i = 0; i < list.length; i++) {
+    try {
+      if (list[i].type !== 'minecraft:villager') continue
+      var cn = list[i].getCustomName()
+      var name = cn ? String(cn.getString()) : '\u4e00\u4e2a\u6751\u6c11'
+      list[i].setCustomName(MKComp.literal('\uff08 \uff09'))
+      list[i].setCustomNameVisible(true)
+      return name
+    } catch (e) { }
+  }
+  return null
+}
+
+// 右键（或按 J）四块碑中离你最近的那块
+function mkInteractEnding(p) {
+  var bestKey = null, bestD = 1e9
+  for (var i = 0; i < MK_ENDING_BLOCKS.length; i++) {
+    var key = MK_ENDING_BLOCKS[i].key
+    var pos = mkGetPos(p, 'end' + key)
+    if (!pos) continue
+    var d = mkDist2(p, pos.x, pos.y, pos.z)
+    if (d < bestD) { bestD = d; bestKey = key }
+  }
+  if (!bestKey) { p.tell('\u00a77碑还没立起来。') ; return }
+  if (bestD > 100) {
+    p.tell('\u00a77碑在 ' + Math.round(Math.sqrt(bestD)) + ' 格外。走近一点再按 J。')
+    return
+  }
+  mkEnding(p, bestKey)
 }
 
 // ---------------- 灯 / 缄默者 ----------------
@@ -632,7 +747,7 @@ function mkEnding(p, key) {
     mkNextLoop(p)
     mkSetStage(p, 0)
     mkSetStep(p, 0)
-    mkSay(p, '§8（刻痕 ' + (mkLoops(p) + 1) + ' 道。用 /mkstart 重新开始。）')
+    mkSay(p, '§8（刻痕 ' + (mkLoops(p) + 1) + ' 道。世界会记得这一次。）')
   } else if (k === 'b') {
     mkSay(p, '§7你熄掉四盏灯。名字全部归还。')
     mkSay(p, '§7一夜之间，所有人想起了所有事。')
@@ -727,6 +842,7 @@ ServerEvents.commandRegistry(function (event) {
     if (!mkFlag(p, 'bond') && mkStage(p) < 3) { p.tell('§c你还没有立下誓约。先走完第三幕。'); return }
     mkSpawnWitch(p)
   })
+  simple('mkact', function (p) { mkInteract(p) })
   simple('mktalk', function (p) {
     var st = mkCurStep(p)
     if (st && st.type === 'talk') mkShowNode(p, st.node)
@@ -754,7 +870,7 @@ ServerEvents.commandRegistry(function (event) {
 
   for (var i = 1; i <= 9; i++) {
     (function (n) {
-      simple('mkpick' + n, function (p) { mkPick(p, n) })
+      simple('mkpick' + n, function (p) { mkPick(p, n, true) })
     })(i)
   }
   for (var j = 1; j <= MK_CHAPTERS.length; j++) {
@@ -880,7 +996,7 @@ function mkPlaceEndings(p) {
   }
   mkSay(p, '§7四块碑立在你周围：')
   for (var k = 0; k < 4; k++) mkSay(p, '§7  ' + MK_ENDING_BLOCKS[k].label)
-  mkSay(p, '§7右键其中一块，就是你的答案。')
+  mkSay(p, '§7按 J 选你站得最近的那一块，就是你的答案。')
 }
 
 function mkTryEndingBlock(p, bx, by, bz) {
@@ -975,15 +1091,16 @@ function mkNearestNpc(p, r) {
   return best
 }
 
-function mkAutoTalk(p) {
+function mkAutoTalk(p, force) {
   var s = mkCurStep(p)
   if (!s || s.type !== 'talk') return
   var key = String(mkStage(p)) + '_' + String(mkStep(p))
-  if (mkD(p).getString('mkTalkKey') === key) return
-  var npc = mkNearestNpc(p, 7)
-  if (!npc) return
-  mkD(p).putString('mkTalkKey', key)
-  mkSay(p, '§8（' + (npc.getName ? String(npc.getName().getString()) : '有人') + '抬起头看你。）')
+  var said = mkD(p).getString('mkTalkKey') === key
+  if (said && !force) return
+  var npc = force ? null : mkNearestNpc(p, 7)
+  if (!force && !npc) return
+  if (!force) mkD(p).putString('mkTalkKey', key)
+  if (npc) mkSay(p, '§8（' + (npc.getName ? String(npc.getName().getString()) : '有人') + '抬起头看你。）')
   mkShowNode(p, s.node)
 }
 

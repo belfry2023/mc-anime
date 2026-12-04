@@ -1,4 +1,4 @@
-// priority: 100
+﻿// priority: 100
 // Forge 事件转接器（startup 脚本）
 //
 // KubeJS 2001.6.5 里 ForgeEvents 只在 startup_scripts 作用域可见，
@@ -34,5 +34,10 @@ if (Platform.isClientEnvironment()) {
   // 所以这里只做转发；与 CustomNPCs/SexMod 的抢键靠 tools\解绑场景快捷键.bat 清理。
   ForgeEvents.onEvent('net.minecraftforge.client.event.InputEvent$Key', event => {
     if (typeof global.mkSquadKey === 'function') global.mkSquadKey(event)
+  })
+
+  // ── 剧情键盘交互（client_scripts/story_key_input.js 实现）──
+  ForgeEvents.onEvent('net.minecraftforge.client.event.InputEvent$Key', event => {
+    if (typeof global.mkStoryKey === 'function') global.mkStoryKey(event)
   })
 }
