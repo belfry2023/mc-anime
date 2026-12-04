@@ -1,0 +1,63 @@
+ 606| function mkSpawnAt(level, dim, spec, x, y, z) {
+ 607|   // spec 形如 'minecraft:zombie {Tags:["mk_silent"]}'；summon 语法要求 NBT 在坐标之后
+ 608|   try {
+ 609|     var i = spec.indexOf('{')
+ 610|     var id = (i > 0) ? spec.substring(0, i).trim() : spec.trim()
+ 611|     var nbt = (i > 0) ? spec.substring(i) : ''
+ 612|     var cmd = 'execute in ' + dim + ' run summon ' + id + ' ' +
+ 613|       Math.floor(x) + ' ' + Math.floor(y) + ' ' + Math.floor(z) + (nbt ? ' ' + nbt : '')
+ 614|     level.getServer().runCommandSilent(cmd)
+ 615|   } catch (err) { console.error('[MKSTORY] summon failed: ' + err) }
+ 616| }
+
+ 955| function mkPointAt(p) {
+ 956|   var s = mkCurStep(p)
+ 957|   if (!s) return
+ 958|   if (s.type !== 'talk' && s.type !== 'ledger') return
+ 959|   var dim = String(p.level.dimension)
+ 960|   try { p.server.runCommandSilent('execute in ' + dim + ' run effect give @e[tag=mk_story_npc,limit=12] minecraft:glowing 4 0 true') } catch (e) { }
+ 961|   try { p.server.runCommandSilent('execute in ' + dim + ' run particle minecraft:end_rod @e[tag=mk_story_npc,limit=12] ~ ~2.3 ~ 0.15 0.15 0.15 0.01 3 normal') } catch (e2) { }
+ 962|   if (s.type === 'talk' && !mkNearestNpc(p, 96) && !mkFlag(p, 'npcRespawn')) {
+ 963|     mkSetFlag(p, 'npcRespawn')
+ 964|     try { mkSpawnNpcs(p) } catch (e3) { }
+ 965|   }
+ 966| }
+
+1115| function mkSpawnNpcs(p) {
+1116|   var dim = String(p.level.dimension)
+1117|   var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
+1118|   var specs = [
+1119|     { model: 'geckolib:winefox_saint', name: '§d米拉', dx: 2, dz: 0 },
+1120|     { model: 'geckolib:sta', name: '§b珍妮', dx: -2, dz: 0 },
+1121|     { model: 'geckolib:zhiban_new_year', name: '§a凛', dx: 0, dz: 2 }
+1122|   ]
+1123|   for (var i = 0; i < specs.length; i++) {
+1124|     try {
+1125|       var e = p.level.createEntity('touhou_little_maid:maid')
+1126|       e.setPos(x + specs[i].dx, y + 1, z + specs[i].dz)
+1127|       e.setCustomName(MKComp.literal(specs[i].name))
+1128|       e.setCustomNameVisible(true)
+1129|       e.tags.add('mk_story_npc')
+1130|       try { e.setModelId(specs[i].model) } catch (er) { }
+1131|       e.setPersistenceRequired()
+1132|       p.level.addFreshEntity(e)
+1133|     } catch (err) { p.tell('§c摆 NPC 失败：' + err) }
+1134|   }
+1135|   // 老陶（村民）
+1136|   p.server.runCommandSilent('execute in ' + dim + ' run summon minecraft:villager ' + (x + 3) + ' ' + (y + 1) + ' ' + (z + 2) + ' {Tags:["mk_story_npc"],PersistenceRequired:1b,CustomName:\'{"text":"老陶","color":"gold"}\',CustomNameVisible:1b,Profession:"minecraft:farmer",VillagerData:{profession:"minecraft:farmer",type:"minecraft:plains",level:3}}')
+1137|   mkSay(p, '§7米拉、珍妮、凛站在你面前。老陶在旁边数着什么。')
+1138| }
+
+1286| function mkNearestNpc(p, r) {
+1287|   var list = p.level.getEntitiesWithin(p.boundingBox.inflate(r || 8))
+1288|   var best = null
+1289|   var bd = 1e9
+1290|   for (var i = 0; i < list.length; i++) {
+1291|     try {
+1292|       if (!list[i].tags || !list[i].tags.contains('mk_story_npc')) continue
+1293|       var d = p.distanceToEntity(list[i])
+1294|       if (d < bd) { bd = d; best = list[i] }
+1295|     } catch (e) { }
+1296|   }
+1297|   return best
+1298| }
