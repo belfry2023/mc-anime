@@ -13,7 +13,46 @@ var MKStyle = Java.loadClass('net.minecraft.network.chat.Style')
 var MKTextColor = Java.loadClass('net.minecraft.network.chat.TextColor')
 
 // ---------------- 基础工具 ----------------
-function mkSay(p, text) { p.tell(text) }
+// 队伍：所有人都算「队友」（这是给 1~4 人小服写的）
+function mkMembers(p) {
+  var out = []
+  try {
+    var list = p.server.players
+    for (var i = 0; i < list.length; i++) out.push(list[i])
+  } catch (e) { }
+  if (out.length === 0) out.push(p)
+  return out
+}
+
+function mkWriteAll(p, key, kind, val) {
+  var ms = mkMembers(p)
+  for (var i = 0; i < ms.length; i++) {
+    try {
+      var d = ms[i].persistentData
+      if (kind === 'int') d.putInt(key, val)
+      else if (kind === 'bool') d.putBoolean(key, val)
+      else if (kind === 'str') d.putString(key, val)
+      else if (kind === 'long') d.putLong(key, val)
+    } catch (e) { }
+  }
+}
+
+function mkSay(p, text) {
+  var ms = mkMembers(p)
+  for (var i = 0; i < ms.length; i++) { try { ms[i].tell(text) } catch (e) { } }
+}
+
+function mkGiveAll(p, st) {
+  var ms = mkMembers(p)
+  for (var i = 0; i < ms.length; i++) { try { ms[i].give(st) } catch (e) { } }
+}
+
+function mkXpAll(p, n) {
+  var ms = mkMembers(p)
+  for (var i = 0; i < ms.length; i++) {
+    try { ms[i].server.runCommandSilent('xp add ' + ms[i].username + ' ' + n + ' points') } catch (e) { }
+  }
+}
 function mkBox(p, text) { p.tell('§8§m                                        ') ; p.tell(text); p.tell('§8§m                                        ') }
 
 function mkTitle(p, title, sub) {
@@ -50,14 +89,43 @@ function mkQueueTick(server) {
 function mkD(p) { return p.persistentData }
 function mkStage(p) { return mkD(p).getInt('mkStage') }
 function mkStep(p) { return mkD(p).getInt('mkStep') }
-function mkSetStage(p, n) { mkD(p).putInt('mkStage', n); mkD(p).putInt('mkStep', 0) }
-function mkSetStep(p, n) { mkD(p).putInt('mkStep', n) }
+function mkSetStage(p, n) { mkWriteAll(p, 'mkStage', 'int', n); mkWriteAll(p, 'mkStep', 'int', 0) }
+function mkSetStep(p, n) { mkWriteAll(p, 'mkStep', 'int', n) }
 function mkFlag(p, id) { return mkD(p).getBoolean('mkF_' + id) }
-function mkSetFlag(p, id) { mkD(p).putBoolean('mkF_' + id, true) }
+function mkSetFlag(p, id) { mkWriteAll(p, 'mkF_' + id, 'bool', true) }
 function mkNum(p, key) { return mkD(p).getInt('mkN_' + key) }
-function mkAddNum(p, key, n) { mkD(p).putInt('mkN_' + key, mkNum(p, key) + n) }
+function mkAddNum(p, key, n) { mkWriteAll(p, 'mkN_' + key, 'int', mkNum(p, key) + n) }
 function mkLoops(p) { return mkD(p).getInt('mkN_loops') }
-function mkNextLoop(p) { mkD(p).putInt('mkN_loops', mkLoops(p) + 1) }
+function mkNextLoop(p) { mkWriteAll(p, 'mkN_loops', 'int', mkLoops(p) + 1) }
+
+// 后加入的玩家：从进度最高的队友那儿把剧情状态整份抄过来
+var MK_COOP_INTS = ['mkStage', 'mkStep', 'mkN_lamps', 'mkN_loops', 'mkN_kills_mk_silent', 'mkN_kills_mk_nightmare', 'mkN_sacrificed']
+var MK_COOP_BOOLS = ['mkF_autostart', 'mkF_npcPlaced', 'mkF_lampsPlaced', 'mkF_endingsPlaced', 'mkF_mercy', 'mkF_ledger']
+var MK_COOP_STRS = ['mkNode', 'mkTalkKey', 'mkPos_lamp0', 'mkPos_lamp1', 'mkPos_lamp2', 'mkPos_lamp3',
+  'mkPos_enda', 'mkPos_endb', 'mkPos_endc', 'mkPos_endd']
+
+function mkCoopJoin(p) {
+  try {
+    var ms = mkMembers(p)
+    var best = null
+    for (var i = 0; i < ms.length; i++) {
+      if (ms[i] === p) continue
+      if (!best || mkStage(ms[i]) > mkStage(best)) best = ms[i]
+    }
+    if (!best || mkStage(best) <= mkStage(p)) return false
+    var s = best.persistentData
+    var d = p.persistentData
+    for (var a = 0; a < MK_COOP_INTS.length; a++) { try { d.putInt(MK_COOP_INTS[a], s.getInt(MK_COOP_INTS[a])) } catch (e1) { } }
+    for (var b = 0; b < MK_COOP_BOOLS.length; b++) { try { d.putBoolean(MK_COOP_BOOLS[b], s.getBoolean(MK_COOP_BOOLS[b])) } catch (e2) { } }
+    for (var c = 0; c < MK_COOP_STRS.length; c++) { try { d.putString(MK_COOP_STRS[c], s.getString(MK_COOP_STRS[c])) } catch (e3) { } }
+    try { d.putLong('mkPickUntil', 0) } catch (e4) { }
+    var ch = mkChapter(p)
+    mkSay(p, '§7' + '（你接上了同伴的进度：' + (ch ? ch.name : '第四夜之后') + '）')
+    mkHud(p)
+    return true
+  } catch (err) { console.error('[MKSTORY] coop join: ' + err) }
+  return false
+}
 
 // ---------------- 章节定义 ----------------
 var MK_CHAPTERS = [
@@ -248,28 +316,34 @@ MK_NODES['ch4_zhao'] = {
   ]
 }
 
-function mkShowNode(p, id) {
+function mkShowNodeTo(q, id) {
   var node = MK_NODES[id]
-  if (!node) { p.tell('§c没有这段对话：' + id); return }
-  var d = mkD(p)
-  d.putString('mkNode', id)
+  if (!node) { q.tell('§c' + '没有这段对话：' + id); return }
   for (var i = 0; i < node.lines.length; i++) {
-    p.tell(node.lines[i])
-    if (node.lines[i].indexOf('§7') !== 0 && i > 0) mkSound(p, 'minecraft:entity.villager.ambient', 0.4, 0.9 + i * 0.02)
+    q.tell(node.lines[i])
+    if (node.lines[i].indexOf('§7') !== 0 && i > 0) mkSound(q, 'minecraft:entity.villager.ambient', 0.4, 0.9 + i * 0.02)
   }
   if (node.options && node.options.length) {
-    p.tell('§8—')
+    q.tell('§8' + '……')
     for (var k = 0; k < node.options.length; k++) {
-      mkClick(p, '§7[' + (k + 1) + '] §f' + node.options[k].text, '/mkpick' + (k + 1))
+      mkClick(q, '§7' + '[' + (k + 1) + '] ' + '§f' + node.options[k].text, '/mkpick' + (k + 1))
     }
-    mkExpectPick(p, 1200)
-    p.tell('§8（没有鼠标也没关系：直接按键盘上的数字键 §f1~§8' + node.options.length + ' 选）')
+    q.tell('§8' + '（没有鼠标也能选：直接按数字键 ' + '§f' + '1~' + node.options.length + '§8' + '；两个人都能按，先按的算）')
   }
 }
 
-// 对话选项的“开窗期”：只有这期间按数字键才算选选项，避免平时按 1~9 刷屏
+// 剧情对话：同时给队伍里每个在线玩家
+function mkShowNode(p, id) {
+  var node = MK_NODES[id]
+  if (!node) { mkSay(p, '§c' + '没有这段对话：' + id); return }
+  mkWriteAll(p, 'mkNode', 'str', id)
+  var ms = mkMembers(p)
+  for (var i = 0; i < ms.length; i++) { try { mkShowNodeTo(ms[i], id) } catch (e) { } }
+  mkExpectPick(p, 1200)
+}
+
 function mkExpectPick(p, ticks) {
-  try { mkD(p).putLong('mkPickUntil', (p.server.tickCount | 0) + ticks) } catch (e) { }
+  try { mkWriteAll(p, 'mkPickUntil', 'long', (p.server.tickCount | 0) + ticks) } catch (e) { }
 }
 
 function mkPickOpen(p) {
@@ -279,7 +353,7 @@ function mkPickOpen(p) {
 }
 
 function mkPickClear(p) {
-  try { mkD(p).putLong('mkPickUntil', 0) } catch (e) { }
+  try { mkWriteAll(p, 'mkPickUntil', 'long', 0) } catch (e) { }
 }
 
 function mkPick(p, n, force) {
@@ -554,6 +628,7 @@ function mkSpawnNightmares(p) {
 var MK_WITCH = { phase: 0, nameTimer: 0 }
 
 function mkSpawnWitch(p) {
+  if (mkHasWitch(p)) return
   var level = p.level
   var bx = Math.floor(p.x) + 10, by = Math.floor(p.y) + 1, bz = Math.floor(p.z)
   try {
@@ -566,17 +641,23 @@ function mkSpawnWitch(p) {
     e.setPersistenceRequired()
     level.addFreshEntity(e)
     try {
-      e.getAttribute(MKAttr.MAX_HEALTH).setBaseValue(900.0)
-      e.setHealth(900)
+      var n = mkMembers(p).length
+      var hp = 900.0 * (n >= 3 ? 2.5 : (n === 2 ? 1.8 : 1.0))
+      e.getAttribute(MKAttr.MAX_HEALTH).setBaseValue(hp)
+      e.setHealth(hp)
       e.getAttribute(MKAttr.ATTACK_DAMAGE).setBaseValue(18.0)
       e.getAttribute(MKAttr.MOVEMENT_SPEED).setBaseValue(0.32)
       e.getAttribute(MKAttr.ARMOR).setBaseValue(12.0)
     } catch (er) { }
     p.server.runCommandSilent('bossbar remove mkstory:witch')
     p.server.runCommandSilent('bossbar add mkstory:witch "§5星之魔女 · 陶枝"')
-    p.server.runCommandSilent('bossbar set mkstory:witch max 900')
-    p.server.runCommandSilent('bossbar set mkstory:witch value 900')
-    p.server.runCommandSilent('bossbar set mkstory:witch players ' + p.username)
+    var bossHp = Math.round(900 * (mkMembers(p).length >= 3 ? 2.5 : (mkMembers(p).length === 2 ? 1.8 : 1.0)))
+    p.server.runCommandSilent('bossbar set mkstory:witch max ' + bossHp)
+    p.server.runCommandSilent('bossbar set mkstory:witch value ' + bossHp)
+    var names = []
+    var mm = mkMembers(p)
+    for (var mi = 0; mi < mm.length; mi++) names.push(mm[mi].username)
+    p.server.runCommandSilent('bossbar set mkstory:witch players ' + names.join(' '))
     p.server.runCommandSilent('bossbar set mkstory:witch visible true')
     MK_WITCH.phase = 1
     MK_WITCH.nameTimer = 0
@@ -693,15 +774,15 @@ function mkFinishChapter(p) {
   var last = mkLoops(p)
   // 奖励
   if (c.id === 'ch1') {
-    p.give(Item.of('minecraft:compass'))
-    p.server.runCommandSilent('xp add ' + p.username + ' 300 points')
+    mkGiveAll(p, Item.of('minecraft:compass'))
+    mkXpAll(p, 300)
     mkSay(p, '§a获得：潮汐罗盘、300 点经验')
   } else if (c.id === 'ch2') {
-    p.server.runCommandSilent('xp add ' + p.username + ' 500 points')
+    mkXpAll(p, 500)
     mkSay(p, '§a获得：500 点经验')
     if (mkFlag(p, 'mercy')) mkSay(p, '§7账本上，你留了白。')
   } else if (c.id === 'ch3') {
-    p.give(Item.of('minecraft:nether_star'))
+    mkGiveAll(p, Item.of('minecraft:nether_star'))
     mkSay(p, '§d获得：誓约之证（下界之星）')
     mkSay(p, '§7描述：持有者承诺「下一次潮来时，第一个交出自己的名字」。')
   }
@@ -938,7 +1019,7 @@ function mkSpawnNpcs(p) {
 // ---------------- 无指令交互层 ----------------
 // 四盏灯 / 四块结局碑的位置都存在玩家的 persistentData 里，右键时比对坐标。
 
-function mkSetPos(p, key, x, y, z) { mkD(p).putString('mkPos_' + key, x + ',' + y + ',' + z) }
+function mkSetPos(p, key, x, y, z) { mkWriteAll(p, 'mkPos_' + key, 'str', x + ',' + y + ',' + z) }
 function mkGetPos(p, key) {
   var v = mkD(p).getString('mkPos_' + key)
   if (!v) return null
@@ -948,6 +1029,8 @@ function mkGetPos(p, key) {
 }
 
 function mkPlaceLamps(p) {
+  if (mkFlag(p, 'lampsPlaced')) return
+  mkSetFlag(p, 'lampsPlaced')
   var dim = String(p.level.dimension)
   var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
   var ring = [[6, 0], [-6, 0], [0, 6], [0, -6]]
@@ -985,6 +1068,8 @@ var MK_ENDING_BLOCKS = [
 ]
 
 function mkPlaceEndings(p) {
+  if (mkFlag(p, 'endingsPlaced')) return
+  mkSetFlag(p, 'endingsPlaced')
   var dim = String(p.level.dimension)
   var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
   var off = [[3, 0], [-3, 0], [0, 3], [0, -3]]
@@ -1099,7 +1184,7 @@ function mkAutoTalk(p, force) {
   if (said && !force) return
   var npc = force ? null : mkNearestNpc(p, 7)
   if (!force && !npc) return
-  if (!force) mkD(p).putString('mkTalkKey', key)
+  if (!force) mkWriteAll(p, 'mkTalkKey', 'str', key)
   if (npc) mkSay(p, '§8（' + (npc.getName ? String(npc.getName().getString()) : '有人') + '抬起头看你。）')
   mkShowNode(p, s.node)
 }
@@ -1111,7 +1196,7 @@ function mkAutoStart(p) {
   mkSetFlag(p, 'autostart')
   mkSay(p, '§8你在灯塔下醒来。潮水刚退。')
   mkLater(p.server, 60, function () {
-    mkSpawnNpcs(p)
+    if (!mkFlag(p, 'npcPlaced')) { mkSetFlag(p, 'npcPlaced'); mkSpawnNpcs(p) }
     mkStartChapter(p)
   })
 }
@@ -1219,6 +1304,6 @@ PlayerEvents.loggedIn(function (event) {
     try { p = event.player } catch (e1) { }
     if (!p) { try { p = event.getPlayer() } catch (e2) { } }
     if (!p) return
-    mkAutoStart(p)
+    if (!mkCoopJoin(p)) mkAutoStart(p)
   } catch (err) { console.error('[MKSTORY] login: ' + err) }
 })

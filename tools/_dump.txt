@@ -1,0 +1,89 @@
+===== 553-600 =====
+ 553| // ---------------- 星之魔女 ----------------
+ 554| var MK_WITCH = { phase: 0, nameTimer: 0 }
+ 555| 
+ 556| function mkSpawnWitch(p) {
+ 557|   var level = p.level
+ 558|   var bx = Math.floor(p.x) + 10, by = Math.floor(p.y) + 1, bz = Math.floor(p.z)
+ 559|   try {
+ 560|     var e = level.createEntity('touhou_little_maid:maid')
+ 561|     e.setPos(bx, by, bz)
+ 562|     e.setCustomName(MKComp.literal('§5星之魔女'))
+ 563|     e.setCustomNameVisible(true)
+ 564|     e.tags.add('mk_witch')
+ 565|     try { e.setModelId('geckolib:winefox_magical') } catch (er) { }
+ 566|     e.setPersistenceRequired()
+ 567|     level.addFreshEntity(e)
+ 568|     try {
+ 569|       e.getAttribute(MKAttr.MAX_HEALTH).setBaseValue(900.0)
+ 570|       e.setHealth(900)
+ 571|       e.getAttribute(MKAttr.ATTACK_DAMAGE).setBaseValue(18.0)
+ 572|       e.getAttribute(MKAttr.MOVEMENT_SPEED).setBaseValue(0.32)
+ 573|       e.getAttribute(MKAttr.ARMOR).setBaseValue(12.0)
+ 574|     } catch (er) { }
+ 575|     p.server.runCommandSilent('bossbar remove mkstory:witch')
+ 576|     p.server.runCommandSilent('bossbar add mkstory:witch "§5星之魔女 · 陶枝"')
+ 577|     p.server.runCommandSilent('bossbar set mkstory:witch max 900')
+ 578|     p.server.runCommandSilent('bossbar set mkstory:witch value 900')
+ 579|     p.server.runCommandSilent('bossbar set mkstory:witch players ' + p.username)
+ 580|     p.server.runCommandSilent('bossbar set mkstory:witch visible true')
+ 581|     MK_WITCH.phase = 1
+ 582|     MK_WITCH.nameTimer = 0
+ 583|     mkTitle(p, '§5第四夜', '她是来收账的。')
+ 584|     mkSound(p, 'minecraft:entity.wither.spawn', 0.7, 1.3)
+ 585|     mkSay(p, '§5[ 已核销：4 份 · 账平 ]')
+ 586|   } catch (err) {
+ 587|     p.tell('§c召唤失败：' + err)
+ 588|     console.error('[MKSTORY] witch spawn failed: ' + err)
+ 589|   }
+ 590| }
+ 591| 
+ 592| function mkWitchTick(server) {
+ 593|   // 没有在打 Boss 时不扫描，避免每 tick 遍历实体区域
+ 594|   if (!MK_WITCH.phase || MK_WITCH.phase === 0) return
+ 595|   var witch = null
+ 596|   // 直接遍历玩家附近的实体（简单可靠）
+ 597|   var players = server.players
+ 598|   for (var i = 0; i < players.length; i++) {
+ 599|     var p = players[i]
+ 600|     var near = p.level.getEntitiesWithin(p.boundingBox.inflate(96))
+===== 688-726 =====
+ 688| }
+ 689| 
+ 690| function mkFinishChapter(p) {
+ 691|   var c = mkChapter(p)
+ 692|   if (!c) return
+ 693|   var last = mkLoops(p)
+ 694|   // 奖励
+ 695|   if (c.id === 'ch1') {
+ 696|     p.give(Item.of('minecraft:compass'))
+ 697|     p.server.runCommandSilent('xp add ' + p.username + ' 300 points')
+ 698|     mkSay(p, '§a获得：潮汐罗盘、300 点经验')
+ 699|   } else if (c.id === 'ch2') {
+ 700|     p.server.runCommandSilent('xp add ' + p.username + ' 500 points')
+ 701|     mkSay(p, '§a获得：500 点经验')
+ 702|     if (mkFlag(p, 'mercy')) mkSay(p, '§7账本上，你留了白。')
+ 703|   } else if (c.id === 'ch3') {
+ 704|     p.give(Item.of('minecraft:nether_star'))
+ 705|     mkSay(p, '§d获得：誓约之证（下界之星）')
+ 706|     mkSay(p, '§7描述：持有者承诺「下一次潮来时，第一个交出自己的名字」。')
+ 707|   }
+ 708|   mkSetStage(p, mkStage(p) + 1)
+ 709|   mkParticle(p, 'minecraft:end_rod', 60, 2)
+ 710|   mkSound(p, 'minecraft:ui.toast.challenge_complete', 1, 1)
+ 711|   var next = mkChapter(p)
+ 712|   if (next) {
+ 713|     mkTitle(p, '§6' + next.name, '下一幕已经开始了。')
+ 714|     mkChapterFx(p, next.id)
+ 715|     mkLater(p.server, 80, function () { mkStartChapter(p) })
+ 716|   } else {
+ 717|     mkSay(p, '§6四幕结束。钟在等你。')
+ 718|     mkSay(p, '§7走到四块碑前，右键一块。')
+ 719|   }
+ 720|   mkHud(p)
+ 721| }
+ 722| 
+ 723| // ---------------- 结局 ----------------
+ 724| function mkEnding(p, key) {
+ 725|   var k = (key || '').toLowerCase()
+ 726|   var sac = mkNum(p, 'sacrificed')

@@ -1,0 +1,20 @@
+lines=1310
+  45| function mkGiveAll(p, st) {
+  50| function mkXpAll(p, n) {
+ 103| var MK_COOP_BOOLS = ['mkF_autostart', 'mkF_npcPlaced', 'mkF_lampsPlaced', 'mkF_endingsPlaced', 'mkF_mercy', 'mkF_ledger']
+ 107| function mkCoopJoin(p) {
+ 319| function mkShowNodeTo(q, id) {
+ 341|   for (var i = 0; i < ms.length; i++) { try { mkShowNodeTo(ms[i], id) } catch (e) { } }
+ 654|     var bossHp = Math.round(900 * (mkMembers(p).length >= 3 ? 2.5 : (mkMembers(p).length === 2 ? 1.8 : 1.0)))
+ 655|     p.server.runCommandSilent('bossbar set mkstory:witch max ' + bossHp)
+ 656|     p.server.runCommandSilent('bossbar set mkstory:witch value ' + bossHp)
+ 777|     mkGiveAll(p, Item.of('minecraft:compass'))
+ 778|     mkXpAll(p, 300)
+ 781|     mkXpAll(p, 500)
+ 785|     mkGiveAll(p, Item.of('minecraft:nether_star'))
+1032|   if (mkFlag(p, 'lampsPlaced')) return
+1033|   mkSetFlag(p, 'lampsPlaced')
+1071|   if (mkFlag(p, 'endingsPlaced')) return
+1072|   mkSetFlag(p, 'endingsPlaced')
+1199|     if (!mkFlag(p, 'npcPlaced')) { mkSetFlag(p, 'npcPlaced'); mkSpawnNpcs(p) }
+1307|     if (!mkCoopJoin(p)) mkAutoStart(p)
