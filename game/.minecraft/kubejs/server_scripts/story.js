@@ -1,231 +1,24 @@
-﻿// priority: 20
+// priority: 20
 // ============================================================
-//  mc-anime 主线剧情《潮汐协议》 v1
-//  纯 KubeJS 实现：章节推进 / NPC 对话（可点击选项）/ 目标判定 /
-//  演出（标题·音效·粒子·镜头抖动近似）/ 三阶段终局 BOSS
-//  状态全部存在玩家 persistentData：mkStoryStage / mkFlag_<id> / mkObjStep
+//  《潮汐协议》长篇主线 —— 第一至第四幕 + 四结局
+//  设计文档见 游戏主线剧情-长篇.md
+//  内核：这个世界靠吃掉名字活着。你以为你在点灯，其实你在签收据。
 // ============================================================
 
-var MK_STORY = {
-  bossTag: 'mk_tide_witch',
-  npcTag: 'mk_story_npc',
-  // ---------- 章节 ----------
-  chapters: [
-    {
-      id: 'ch1',
-      title: '第一章 · 灯塔的第四盏灯',
-      briefing: '潮水退了，礁石上留下黑色的盐。哨站的灯只剩三盏还亮着。',
-      npc: '米拉',
-      npcLine: '队长米拉：新来的？先别问，把塔顶那盏灯点起来——它灭了三天，潮就高了三尺。',
-      steps: [
-        { type: 'talk', node: 'mira_intro', text: '和队长米拉说话' },
-        { type: 'light', text: '点亮灯塔顶层的四盏海晶灯（拿着火把走过去就行）', n: 4 },
-        { type: 'kill', tag: 'mk_tide', n: 8, text: '击退爬上礁石的潮汐眷属' },
-        { type: 'talk', node: 'mira_report', text: '回哨站向米拉复命' }
-      ],
-      reward: { item: 'minecraft:lantern', n: 8, xp: 30, title: '§b哨站的灯，重新亮了。' }
-    },
-    {
-      id: 'ch2',
-      title: '第二章 · 失踪的呼号',
-      briefing: '三个呼号消失在同一个夜里。珍妮说，它们的信标还在发讯号，只是没人听得见。',
-      npc: '珍妮',
-      npcLine: '工程师珍妮：呼号不是消失了，是被“调音”了。带三块残骸回来，我给你做一支听得见的罗盘。',
-      steps: [
-        { type: 'talk', node: 'jenny_intro', text: '找工程师珍妮接任务' },
-        { type: 'reach', loc: 'beaconA', r: 12, text: '到北面礁滩的 1 号信标残骸（罗盘指南针会指过去）' },
-        { type: 'reach', loc: 'beaconB', r: 12, text: '到西面沉船的 2 号信标残骸' },
-        { type: 'reach', loc: 'beaconC', r: 12, text: '到东面海蚀洞的 3 号信标残骸' },
-        { type: 'collect', item: 'minecraft:prismarine_shard', n: 12, text: '收集 12 块海晶碎片（潮汐眷属会掉）' },
-        { type: 'talk', node: 'jenny_build', text: '把材料交给珍妮' }
-      ],
-      reward: { item: 'minecraft:heart_of_the_sea', n: 1, xp: 60, title: '§b你听见了海底的心跳。' }
-    },
-    {
-      id: 'ch3',
-      title: '第三章 · 深渊的回声',
-      briefing: '罗盘指向更深处。那里的水不冷，只是很安静。',
-      npc: '无名执事',
-      npcLine: '执事：你带着灯来，还是带着火来？在这儿，两者没有区别。',
-      steps: [
-        { type: 'talk', node: 'deacon_intro', text: '在海底遗迹和“无名执事”对话' },
-        { type: 'choice', node: 'deacon_choice', text: '做出选择：净化，还是共鸣？（会影响终局）' },
-        { type: 'kill', tag: 'mk_deep', n: 10, text: '击退遗迹守卫' },
-        { type: 'talk', node: 'deacon_after', text: '回到执事面前' }
-      ],
-      reward: { item: 'minecraft:nautilus_shell', n: 3, xp: 90, title: '§b你听见了一个名字，但听不懂。' }
-    },
-    {
-      id: 'ch4',
-      title: '第四章 · 女仆们的心',
-      briefing: '凛把三枚旧徽章放在桌上。“她们比我们更早来到这里。”',
-      npc: '凛',
-      npcLine: '女仆长凛：想带人下去，就得先让她们愿意跟着你。三件事，三个人。',
-      steps: [
-        { type: 'talk', node: 'rin_intro', text: '和女仆长凛说话' },
-        { type: 'kill', tag: 'mk_nightmare', n: 6, text: '帮圣女清理夜里的梦魇' },
-        { type: 'collect', item: 'minecraft:cake', n: 3, text: '帮笨蛋狐狸准备三块蛋糕' },
-        { type: 'reach', loc: 'garden', r: 10, text: '替魔法女仆去旧花园看看（她说那里有东西在等她）' },
-        { type: 'talk', node: 'rin_bond', text: '回去找凛，接受誓约' }
-      ],
-      reward: { item: 'minecraft:amethyst_shard', n: 6, xp: 120, title: '§d她们记住了你的名字。' }
-    },
-    {
-      id: 'ch5',
-      title: '终章 · 星之魔女的第四夜',
-      briefing: '第四夜没有潮。整片海像屏住呼吸。她在等你。',
-      npc: '星之魔女',
-      npcLine: '魔女：你把灯带来了。……那你应该知道，灯是用来找东西的，也会把东西引来。',
-      steps: [
-        { type: 'talk', node: 'witch_intro', text: '走到海心，面对星之魔女' },
-        { type: 'boss', text: '击败星之魔女（三阶段；她会在半血时召唤潮汐）', gate: { item: 'minecraft:nether_star', n: 1, label: '誓约之证' } },
-        { type: 'talk', node: 'witch_end', text: '听她把话说完' }
-      ],
-      reward: { item: 'minecraft:enchanted_book', n: 1, xp: 300, title: '§6潮汐协议，终止。' }
-    }
-  ],
-  // ---------- 对话节点 ----------
-  nodes: {
-    mira_intro: {
-      who: '米拉',
-      lines: ['灯油是省不下来的。','三天前，守灯的人没了，只剩一盏还在转。','你去点灯，我给你看着后面。'],
-      options: [
-        { text: '这不就是海雾？', next: 'mira_branch_a' },
-        { text: '我去点灯。', next: 'mira_branch_b' }
-      ]
-    },
-    mira_branch_a: {
-      who: '米拉',
-      lines: ['海雾不会把盐烧黑。','你要是害怕，就记住：潮水里追你的东西，怕灯，也怕火。'],
-      options: [{ text: '明白了。', act: 'startCh1' }]
-    },
-    mira_branch_b: {
-      who: '米拉',
-      lines: ['好。塔在哨站北面，第四盏在最上面。','点亮四盏，就算你入队了。'],
-      options: [{ text: '（出发）', act: 'startCh1' }]
-    },
-    mira_report: {
-      who: '米拉',
-      lines: ['四盏都亮了。……行，你比我上一个副手靠谱。','听着：昨夜失踪了三个呼号。珍妮在机房，去找她。'],
-      options: [{ text: '（去找珍妮）', act: 'doneCh1' }]
-    },
-    jenny_intro: {
-      who: '珍妮',
-      lines: ['我听见了。三个信标还在响，只是频率不对。','北礁滩、西沉船、东海蚀洞——三块残骸，带回来我就能调出可见的波段。'],
-      options: [
-        { text: '它们是被谁调的？', next: 'jenny_branch' },
-        { text: '这就去。', act: 'startCh2' }
-      ]
-    },
-    jenny_branch: {
-      who: '珍妮',
-      lines: ['不知道。但调音需要有人在水下待很久。','……人待不了那么久。所以我才害怕。'],
-      options: [{ text: '（出发）', act: 'startCh2' }]
-    },
-    jenny_build: {
-      who: '珍妮',
-      lines: ['残骸接上了。看，罗盘在转——它在指一个方向，不是北方。','拿好。还有，别一个人下去。'],
-      options: [{ text: '（收下潮汐罗盘）', act: 'doneCh2' }]
-    },
-    deacon_intro: {
-      who: '无名执事',
-      lines: ['你带着灯来，还是带着火来？在这儿，两者没有区别。','下面那东西不恨人。它只是想把声音还回去。'],
-      options: [
-        { text: '它是什么？', next: 'deacon_branch' },
-        { text: '我要下去。', next: 'deacon_choice' }
-      ]
-    },
-    deacon_branch: {
-      who: '无名执事',
-      lines: ['一个被取走声音的合唱。','你们把灯点起来，它就开始找你们了。'],
-      options: [{ text: '……', next: 'deacon_choice' }]
-    },
-    deacon_choice: {
-      who: '无名执事',
-      lines: ['选择吧。净化它，还是和它共鸣。','两条路都能走到她面前，只是你带走的东西不一样。'],
-      options: [
-        { text: '净化。让海安静下来。', act: 'choicePurify' },
-        { text: '共鸣。把声音还回去。', act: 'choiceResonate' }
-      ]
-    },
-    deacon_after: {
-      who: '无名执事',
-      lines: ['去吧。她在第四夜等你。','记住：她不是敌人，她只是先来了一步。'],
-      options: [{ text: '（回到哨站）', act: 'doneCh3' }]
-    },
-    rin_intro: {
-      who: '凛',
-      lines: ['你要带人下海。','先证明你值得她们跟。三件事：圣女的梦、狐狸的蛋糕、还有那孩子一直想回的花园。'],
-      options: [
-        { text: '她们为什么不自己来？', next: 'rin_branch' },
-        { text: '我去办。', act: 'startCh4' }
-      ]
-    },
-    rin_branch: {
-      who: '凛',
-      lines: ['因为她们怕被留在岸上。','你把事情办完，她们就知道你不会。'],
-      options: [{ text: '（出发）', act: 'startCh4' }]
-    },
-    rin_bond: {
-      who: '凛',
-      lines: ['三件都办完了。……她们愿意。','把手伸出来。这不是命令，是誓约。'],
-      options: [{ text: '（接受誓约）', act: 'doneCh4' }]
-    },
-    witch_intro: {
-      who: '星之魔女',
-      lines: ['你把灯带来了。','灯是用来找东西的，也会把东西引来。','……你听见了吗？海在数你的心跳。'],
-      options: [
-        { text: '（拔武器）', act: 'startCh5' },
-        { text: '我不是来杀你的。', next: 'witch_branch' }
-      ]
-    },
-    witch_branch: {
-      who: '星之魔女',
-      lines: ['那你来做什么？把它带回去？','……不。你也是被引来的。','那就让我看看，你能不能活着离开第四夜。'],
-      options: [{ text: '（拔武器）', act: 'startCh5' }]
-    },
-    witch_end: {
-      who: '星之魔女',
-      lines: ['……原来灯灭的时候，海才听得见人说话。','协议终止了。','下次涨潮，你还会点灯吗？'],
-      options: [{ text: '（会）', act: 'doneCh5' }]
-    }
-  }
-}
-
-// ---------------- 工具 ----------------
 var MKComp = Java.loadClass('net.minecraft.network.chat.Component')
+var MKAttr = Java.loadClass('net.minecraft.world.entity.ai.attributes.Attributes')
 var MKClick = Java.loadClass('net.minecraft.network.chat.ClickEvent')
 var MKAction = Java.loadClass('net.minecraft.network.chat.ClickEvent$Action')
 var MKStyle = Java.loadClass('net.minecraft.network.chat.Style')
 var MKTextColor = Java.loadClass('net.minecraft.network.chat.TextColor')
 
-function mkStory(p) {
-  var d = p.persistentData
-  var stage = d.getInt('mkStoryStage')
-  return { d: d, stage: stage,
-    chapter: stage < MK_STORY.chapters.length ? MK_STORY.chapters[stage] : null,
-    step: d.getInt('mkObjStep') }
-}
-function mkFlag(p, id) { return p.persistentData.getBoolean('mkFlag_' + id) }
-function mkSetFlag(p, id) { p.persistentData.putBoolean('mkFlag_' + id, true) }
+// ---------------- 基础工具 ----------------
+function mkSay(p, text) { p.tell(text) }
+function mkBox(p, text) { p.tell('§8§m                                        ') ; p.tell(text); p.tell('§8§m                                        ') }
 
-function mkClickLine(p, text, cmd, hover, color) {
-  try {
-    var c = MKComp.literal(text)
-    var st = MKStyle.EMPTY.withClickEvent(new MKClick(MKAction.RUN_COMMAND, cmd))
-    if (color) st = st.withColor(MKTextColor.parseColor(color))
-    c.setStyle(st)
-    p.sendSystemMessage(c)
-  } catch (err) {
-    p.tell(text + '  ' + cmd)
-  }
-}
-function mkSay(p, text, color) {
-  p.tell((color ? color : '') + text)
-}
 function mkTitle(p, title, sub) {
   var s = p.server
-  s.runCommandSilent('title ' + p.username + ' times 8 50 20')
+  s.runCommandSilent('title ' + p.username + ' times 8 50 24')
   s.runCommandSilent('title ' + p.username + ' subtitle {"text":' + JSON.stringify(sub || '') + ',"color":"gray"}')
   s.runCommandSilent('title ' + p.username + ' title {"text":' + JSON.stringify(title || '') + ',"color":"gold","bold":true}')
 }
@@ -233,8 +26,12 @@ function mkSound(p, id, vol, pitch) {
   var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
   p.server.runCommandSilent('playsound ' + id + ' master ' + p.username + ' ' + x + ' ' + y + ' ' + z + ' ' + (vol || 1) + ' ' + (pitch || 1))
 }
+function mkParticle(p, id, n, spread) {
+  var x = Math.floor(p.x), y = Math.floor(p.y + 1), z = Math.floor(p.z)
+  p.server.runCommandSilent('particle ' + id + ' ' + x + ' ' + y + ' ' + z + ' ' + (spread || 2) + ' ' + (spread || 2) + ' ' + (spread || 2) + ' 0.02 ' + (n || 30) + ' normal')
+}
 
-// ---------------- 延时队列（演出用） ----------------
+// 延时队列（演出）
 var mkQueue = []
 function mkLater(server, ticks, fn) { mkQueue.push({ at: server.tickCount + ticks, fn: fn }) }
 function mkQueueTick(server) {
@@ -244,634 +41,854 @@ function mkQueueTick(server) {
     if (mkQueue[i].at <= now) {
       var job = mkQueue[i]
       mkQueue.splice(i, 1)
-      try { job.fn() } catch (err) { console.error('[MKSTORY] queued job failed: ' + err) }
+      try { job.fn() } catch (err) { console.error('[MKSTORY] job failed: ' + err) }
     }
   }
 }
 
-// ---------------- 章节的「世界可见变化」 ----------------
+// ---------------- 状态 ----------------
+function mkD(p) { return p.persistentData }
+function mkStage(p) { return mkD(p).getInt('mkStage') }
+function mkStep(p) { return mkD(p).getInt('mkStep') }
+function mkSetStage(p, n) { mkD(p).putInt('mkStage', n); mkD(p).putInt('mkStep', 0) }
+function mkSetStep(p, n) { mkD(p).putInt('mkStep', n) }
+function mkFlag(p, id) { return mkD(p).getBoolean('mkF_' + id) }
+function mkSetFlag(p, id) { mkD(p).putBoolean('mkF_' + id, true) }
+function mkNum(p, key) { return mkD(p).getInt('mkN_' + key) }
+function mkAddNum(p, key, n) { mkD(p).putInt('mkN_' + key, mkNum(p, key) + n) }
+function mkLoops(p) { return mkD(p).getInt('mkN_loops') }
+function mkNextLoop(p) { mkD(p).putInt('mkN_loops', mkLoops(p) + 1) }
+
+// ---------------- 章节定义 ----------------
+var MK_CHAPTERS = [
+  {
+    id: 'ch1', name: '第一幕 · 第四盏灯',
+    brief: '§7灯必须亮着。四盏灯，只亮了三盏。',
+    steps: [
+      { type: 'talk', node: 'ch1_taotao', text: '和灯塔下的老陶说话' },
+      { type: 'light', n: 4, text: '点亮四盏灯（对着任意方块右键）' },
+      { type: 'kill', n: 4, tag: 'mk_silent', text: '击退缄默的巡礼者' },
+      { type: 'talk', node: 'ch1_end', text: '回去找萤复命' }
+    ]
+  },
+  {
+    id: 'ch2', name: '第二幕 · 名字簿',
+    brief: '§7老陶手里那本簿子，被水泡软了。',
+    steps: [
+      { type: 'talk', node: 'ch2_book', text: '找老陶要那本名字簿' },
+      { type: 'ledger', text: '在账本上划掉一个名字（/mkledger），或者选择不划（/mkmercy）' },
+      { type: 'talk', node: 'ch2_funeral', text: '去参加老陶的葬礼' }
+    ]
+  },
+  {
+    id: 'ch3', name: '第三幕 · 女仆们的账',
+    brief: '§7旧花园里有三座坟。第三座没有字。',
+    steps: [
+      { type: 'talk', node: 'ch3_graves', text: '在旧花园听萤说完' },
+      { type: 'talk', node: 'ch3_mira', text: '让米拉开口' },
+      { type: 'talk', node: 'ch3_rin', text: '让凛开口' },
+      { type: 'kill', n: 6, tag: 'mk_nightmare', text: '清理花园里的梦魇' }
+    ]
+  },
+  {
+    id: 'ch4', name: '第四幕 · 昭',
+    brief: '§7钟楼里坐着一个和你一模一样的人。',
+    steps: [
+      { type: 'talk', node: 'ch4_zhao', text: '听昭把话说完' },
+      { type: 'boss', text: '在第四夜之前杀掉星之魔女（/mkboss）', gate: { item: 'minecraft:nether_star', n: 1, label: '誓约之证' } },
+      { type: 'ending', text: '选择结局：/mkendinga（签）/mkendingb（停灯）/mkendingc（换名）/mkendingd（隐藏）' }
+    ]
+  }
+]
+
+function mkChapter(p) {
+  var i = mkStage(p)
+  if (i < 0 || i >= MK_CHAPTERS.length) return null
+  return MK_CHAPTERS[i]
+}
+function mkCurStep(p) {
+  var c = mkChapter(p)
+  if (!c) return null
+  var s = c.steps[mkStep(p)]
+  return s || null
+}
+
+// ---------------- 可点击选项 ----------------
+function mkClick(p, text, cmd) {
+  try {
+    var c = MKComp.literal(text)
+    var st = MKStyle.EMPTY.withClickEvent(new MKClick(MKAction.RUN_COMMAND, cmd))
+    st = st.withColor(MKTextColor.parseColor('#f0b060'))
+    c.setStyle(st)
+    p.sendSystemMessage(c)
+  } catch (err) { p.tell(text) }
+}
+
+// ---------------- 对话 ----------------
+var MK_NODES = {}
+
+MK_NODES['ch1_taotao'] = {
+  lines: [
+    '§7老陶站在灯塔门口，手里攥着一本湿了的簿子。',
+    '§e老陶：§f「灯别点。」',
+    '§e你：§f「不点灯，潮水会进村。」',
+    '§e老陶：§f「潮水进来只淹死人。灯亮起来，会淹§l名字§r§f。」',
+    '§e你：§f「名字有什么好淹的。」',
+    '§e老陶：§f（沉默三秒）「……是啊。名字有什么好淹的。」'
+  ],
+  options: [
+    { text: '「你在怕什么？」', next: 'ch1_taotao_2' },
+    { text: '（不再问，去点灯）', act: 'startLight' }
+  ]
+}
+MK_NODES['ch1_taotao_2'] = {
+  lines: [
+    '§e老陶：§f「我怕你点完，会有人不记得自己姓什么。」',
+    '§e老陶：§f「也怕……你不记得自己做过什么。」',
+    '§7他把簿子往身后藏了藏，让开了路。'
+  ],
+  options: [{ text: '（去点灯）', act: 'startLight' }]
+}
+MK_NODES['ch1_end'] = {
+  lines: [
+    '§7萤蹲在门口剥栗子，剥到手。',
+    '§e萤：§f「点完了？」',
+    '§e你：§f「点完了。四个人不见了。」',
+    '§e萤：§f「哪四个人？」',
+    '§7你张嘴，发现自己也说不出他们的名字。',
+    '§e萤：§f（把剥好的栗子塞给你）「吃吧。别想了。」'
+  ],
+  options: [{ text: '（收下栗子）', act: 'finishChapter' }]
+}
+MK_NODES['ch2_book'] = {
+  lines: [
+    '§7老陶躺在床上，把簿子推给你。',
+    '§e老陶：§f「别翻到最后。」',
+    '§7前面是四次潮的账。每页写着「核销 X 人」。',
+    '§7最后一页是空的——那是留给你签的。',
+    '§e老陶：§f「我签过。第一次潮，我拿全村的名字换村子不被吞。」',
+    '§e老陶：§f「他们现在还活着，只是谁也不记得谁。」',
+    '§e老陶：§f「你不知道你爹是谁，是因为你爹的名字被我划了。」',
+    '§e老陶：§f「你恨我吧。」'
+  ],
+  options: [
+    { text: '「我不恨你。」', act: 'hateNo' },
+    { text: '「我恨你。」', act: 'hateYes' }
+  ]
+}
+MK_NODES['ch2_book_no'] = {
+  lines: ['§e老陶：§f（笑了一下）「那你会比我签得更快。」'],
+  options: [{ text: '（收下簿子）', act: 'getBook' }]
+}
+MK_NODES['ch2_book_yes'] = {
+  lines: ['§e老陶：§f「好。」', '§e老陶：§f「恨能记住人。」'],
+  options: [{ text: '（收下簿子）', act: 'getBook' }]
+}
+MK_NODES['ch2_funeral'] = {
+  lines: [
+    '§7老陶死在一个很普通的下午。',
+    '§7葬礼上村民哭得很大声，§l但没有一个人说出他的名字§r§7。',
+    '§7因为他自己的名字，也在簿子里。',
+    '§e萤：§f「你哭什么？」',
+    '§e你：§f「我不知道。我连他叫什么都不知道。」'
+  ],
+  options: [{ text: '（把簿子合上）', act: 'finishChapter' }]
+}
+MK_NODES['ch3_graves'] = {
+  lines: [
+    '§7旧花园里三座坟。',
+    '§7第一座刻着「米拉」，第二座刻着「萤」，第三座没有字。',
+    '§e萤：§f「我记不清你的脸，但我记得你剥栗子会剥到手。」',
+    '§e萤：§f「你每次忘我一次，我就小一岁。」',
+    '§e萤：§f（抬头）「你看，我现在几岁？」'
+  ],
+  options: [{ text: '（伸手摸她的头）', act: 'afterGraves' }]
+}
+MK_NODES['ch3_mira'] = {
+  lines: [
+    '§e米拉：§f「你以为灯是你点的？」',
+    '§e米拉：§f「是我把火柴塞进你手里的。」',
+    '§e米拉：§f「因为我不忍心再让你自己选一次。」'
+  ],
+  options: [{ text: '「你是谁？」', next: 'ch3_mira_2' }]
+}
+MK_NODES['ch3_mira_2'] = {
+  lines: [
+    '§e米拉：§f「我是上一个你。」',
+    '§e米拉：§f「我销毁过第二代女仆——她记得太多。」',
+    '§e米拉：§f「你也会销毁我，只是还没到时候。」'
+  ],
+  options: [{ text: '（沉默）', act: 'afterMira' }]
+}
+MK_NODES['ch3_rin'] = {
+  lines: [
+    '§e凛：§f「老师说我学得慢，所以把我从名册上划掉了。」',
+    '§e凛：§f「她是为了让我不用上战场。」',
+    '§e凛：§f「……她是为了让我不用上战场，对吧？」',
+    '§7你知道不是。你什么也没说。'
+  ],
+  options: [{ text: '（点头）', act: 'afterRin' }]
+}
+MK_NODES['ch4_zhao'] = {
+  lines: [
+    '§7钟楼里坐着一个人。他和你长得一模一样。',
+    '§e昭：§f「你来得比上一次快。上一次你在第三幕哭了三天。」',
+    '§e昭：§f「我试过救它。第一次，我数了数：救它要吃掉五千个名字。」',
+    '§e昭：§f「我说，那就吃我的吧。结果它只吃了一口——」',
+    '§e昭：§f「它要的不是一个人，是§l所有人的名字被自愿交出§r§f。」',
+    '§e昭：§f「于是我发明了灯。让每个人自己按下去。」',
+    '§e昭：§f「他们按得可高兴了，因为灯亮的时候，海真的退了。」',
+    '§e昭：§f「那是我这辈子听过最响的声音，也是最安静的。」',
+    '§e昭：§f「我不劝你。我只想告诉你代价。」',
+    '§e昭：§f「钟一响，你的女仆会停机——她们是记忆，记忆不能签名。」'
+  ],
+  options: [
+    { text: '「那就让我签。」', act: 'afterZhao' },
+    { text: '「我先杀了她。」', act: 'afterZhao2' }
+  ]
+}
+
+function mkShowNode(p, id) {
+  var node = MK_NODES[id]
+  if (!node) { p.tell('§c没有这段对话：' + id); return }
+  var d = mkD(p)
+  d.putString('mkNode', id)
+  for (var i = 0; i < node.lines.length; i++) {
+    p.tell(node.lines[i])
+    if (node.lines[i].indexOf('§7') !== 0 && i > 0) mkSound(p, 'minecraft:entity.villager.ambient', 0.4, 0.9 + i * 0.02)
+  }
+  if (node.options && node.options.length) {
+    p.tell('§8—')
+    for (var k = 0; k < node.options.length; k++) {
+      mkClick(p, '§7[' + (k + 1) + '] §f' + node.options[k].text, '/mkpick' + (k + 1))
+    }
+  }
+}
+
+function mkPick(p, n) {
+  var id = mkD(p).getString('mkNode')
+  var node = MK_NODES[id]
+  if (!node || !node.options || !node.options[n - 1]) { p.tell('§c没有这个选项。'); return }
+  var opt = node.options[n - 1]
+  if (opt.next) { mkShowNode(p, opt.next); return }
+  if (opt.act) { mkAct(p, opt.act); return }
+}
+
+// ---------------- 动作 ----------------
+function mkAct(p, act) {
+  if (act === 'startLight') {
+    mkSay(p, '§7灯在灯塔上。四盏，只亮三盏。')
+    mkStep(p, 1)
+    mkHud(p)
+    return
+  }
+  if (act === 'finishChapter') { mkFinishChapter(p); return }
+  if (act === 'hateNo') { mkSetFlag(p, 'no_hate'); mkShowNode(p, 'ch2_book_no'); return }
+  if (act === 'hateYes') { mkSetFlag(p, 'hate'); mkShowNode(p, 'ch2_book_yes'); return }
+  if (act === 'getBook') {
+    mkGiveBook(p)
+    mkStep(p, 1)
+    mkSay(p, '§7簿子很沉。最后一页是空的。')
+    mkSay(p, '§7划名字：§f/mkledger§7（划掉离你最近的村民）；不划：§f/mkmercy')
+    return
+  }
+  if (act === 'afterGraves') { mkSetStep(p, 1); mkHud(p); return }
+  if (act === 'afterMira') { mkSetStep(p, 2); mkHud(p); return }
+  if (act === 'afterRin') { mkSetStep(p, 3); mkSpawnNightmares(p); mkHud(p); return }
+  if (act === 'afterZhao' || act === 'afterZhao2') {
+    mkStep(p, 1)
+    mkSay(p, '§7钟没有舌头。它响不了。')
+    mkSay(p, '§7要打她，就再靠近一点：§f/mkstart boss')
+    return
+  }
+  p.tell('§c未知动作：' + act)
+}
+
+// ---------------- 名字簿 ----------------
+function mkGiveBook(p) {
+  var pages = [
+    '{"text":"§l名字簿\\n§r守灯人第五代亲启"}',
+    '{"text":"第一次潮\\n核销：全村 312 人\\n签署：陶（村长）"}',
+    '{"text":"第二次潮\\n核销：47 人\\n签署：陶"}',
+    '{"text":"第三次潮\\n核销：9 人\\n签署：陶"}',
+    '{"text":"第四次潮\\n核销：1 人\\n签署：昭"}',
+    '{"text":"（此页空白）\\n\\n─────\\n持此簿者可划名。\\n划名者得力量，\\n被划者失其名。"}'
+  ]
+  try {
+    var pag = ''
+    for (var i = 0; i < pages.length; i++) pag += (i > 0 ? ',' : '') + JSON.stringify(pages[i])
+    p.give(Item.of('minecraft:written_book', '{title:"名字簿",author:"守灯人",pages:[' + pag + ']}'))
+    mkSound(p, 'minecraft:item.book.page_turn', 1, 0.9)
+  } catch (err) {
+    p.give(Item.of('minecraft:book'))
+    p.tell('§7（書成册失败，先给了你一本空书。）')
+  }
+}
+
+// 划名字：给力量，记进账本
+function mkLedger(p, name) {
+  var step = mkCurStep(p)
+  if (!step || step.type !== 'ledger') { p.tell('§c现在还没有名字簿可以划。'); return }
+  if (name === 'none') {
+    mkSetFlag(p, 'mercy')
+    mkSay(p, '§7你合上簿子，没有落笔。')
+    mkSay(p, '§7§o有些债，不签也是要还的。')
+    mkStep(p, 2)
+    mkHud(p)
+    return
+  }
+  mkAddNum(p, 'sacrificed', 1)
+  mkSetFlag(p, 'sacrificed_' + name)
+  mkSay(p, '§5[ 已核销：' + mkNum(p, 'sacrificed') + ' 份 ]')
+  p.server.runCommandSilent('effect give ' + p.username + ' minecraft:strength 600 2 true')
+  p.server.runCommandSilent('effect give ' + p.username + ' minecraft:absorption 600 2 true')
+  mkSound(p, 'minecraft:block.beacon.deactivate', 1, 0.6)
+  mkParticle(p, 'minecraft:soul', 40, 1.5)
+  mkSay(p, '§7你写下「' + name + '」，然后有一瞬间想不起自己写的是谁。')
+  mkStep(p, 2)
+  mkHud(p)
+}
+
+// ---------------- 灯 / 缄默者 ----------------
+var mkLightCd = {}
+
+function mkLightUp(p) {
+  var step = mkCurStep(p)
+  if (!step || step.type !== 'light') { p.tell('§7（现在不是点灯的时候。）'); return }
+  var now = p.server.tickCount
+  if (mkLightCd[p.username] && now - mkLightCd[p.username] < 20) return
+  mkLightCd[p.username] = now
+
+  mkAddNum(p, 'lamps', 1)
+  var n = mkNum(p, 'lamps')
+  p.tell('§5[ 已核销：' + n + ' 份 ]')
+  mkSound(p, 'minecraft:block.beacon.activate', 1, 0.8 + n * 0.05)
+  mkParticle(p, 'minecraft:end_rod', 30, 1.2)
+  mkEraseOneName(p)
+
+  if (n >= step.n) {
+    mkSay(p, '§7四盏灯都亮了。村子亮了。村民在欢呼。')
+    mkSay(p, '§7……他们欢呼的时候，有四个人的称呼变了。')
+    mkSetStep(p, 2)
+    mkSpawnSilents(p)
+    mkHud(p)
+  } else {
+    mkHud(p)
+  }
+}
+
+// 把一个村民头顶的名字换成（ ）
+var mkErased = {}
+function mkEraseOneName(p) {
+  var list = p.level.getEntitiesWithin(p.boundingBox.inflate(48))
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i]
+    try {
+      if (e.type !== 'minecraft:villager' && e.type !== 'minecraft:wandering_trader') continue
+      var key = String(e.uuid)
+      if (mkErased[key]) continue
+      mkErased[key] = true
+      e.setCustomName(MKComp.literal('（ ）'))
+      e.setCustomNameVisible(true)
+      return
+    } catch (err) { }
+  }
+}
+
+function mkSpawnAt(level, dim, spec, x, y, z) {
+  // spec 形如 'minecraft:zombie {Tags:["mk_silent"]}'；summon 语法要求 NBT 在坐标之后
+  try {
+    var i = spec.indexOf('{')
+    var id = (i > 0) ? spec.substring(0, i).trim() : spec.trim()
+    var nbt = (i > 0) ? spec.substring(i) : ''
+    var cmd = 'execute in ' + dim + ' run summon ' + id + ' ' +
+      Math.floor(x) + ' ' + Math.floor(y) + ' ' + Math.floor(z) + (nbt ? ' ' + nbt : '')
+    level.getServer().runCommandSilent(cmd)
+  } catch (err) { console.error('[MKSTORY] summon failed: ' + err) }
+}
+
+function mkSpawnSilents(p) {
+  var dim = String(p.level.dimension)
+  var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
+  for (var i = 0; i < 4; i++) {
+    var dx = (i % 2 === 0 ? 1 : -1) * (6 + i * 2)
+    var dz = (i < 2 ? 1 : -1) * (5 + i * 2)
+    p.server.runCommandSilent('execute in ' + dim + ' run summon minecraft:zombie ' + (x + dx) + ' ' + (y + 1) + ' ' + (z + dz) + ' {Tags:["mk_silent"],PersistenceRequired:1b,CustomName:\'{"text":"缄默的巡礼者","color":"dark_aqua"}\',CustomNameVisible:1b,ArmorItems:[{},{},{},{id:"minecraft:leather_chestplate",Count:1b}],HandItems:[{id:"minecraft:trident",Count:1b},{}]}')
+  }
+  mkTitle(p, '§8第四夜', '有什么东西从海里走上来。')
+  mkSound(p, 'minecraft:ambient.cave', 1, 0.5)
+}
+
+function mkSpawnNightmares(p) {
+  var dim = String(p.level.dimension)
+  var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
+  for (var i = 0; i < 6; i++) {
+    var dx = Math.floor(Math.random() * 16 - 8)
+    var dz = Math.floor(Math.random() * 16 - 8)
+    p.server.runCommandSilent('execute in ' + dim + ' run summon minecraft:vex ' + (x + dx) + ' ' + (y + 2) + ' ' + (z + dz) + ' {Tags:["mk_nightmare"],PersistenceRequired:1b,CustomName:\'{"text":"梦魇","color":"dark_purple"}\',CustomNameVisible:1b,LifeTicks:12000}')
+  }
+  mkSay(p, '§5梦魇在哭。它们不需要很强，它们只需要让你听见。')
+  mkSound(p, 'minecraft:entity.ghast.scream', 0.6, 1.4)
+}
+
+// ---------------- 星之魔女 ----------------
+var MK_WITCH = { phase: 0, nameTimer: 0 }
+
+function mkSpawnWitch(p) {
+  var level = p.level
+  var bx = Math.floor(p.x) + 10, by = Math.floor(p.y) + 1, bz = Math.floor(p.z)
+  try {
+    var e = level.createEntity('touhou_little_maid:maid')
+    e.setPos(bx, by, bz)
+    e.setCustomName(MKComp.literal('§5星之魔女'))
+    e.setCustomNameVisible(true)
+    e.tags.add('mk_witch')
+    try { e.setModelId('geckolib:winefox_magical') } catch (er) { }
+    e.setPersistenceRequired()
+    level.addFreshEntity(e)
+    try {
+      e.getAttribute(MKAttr.MAX_HEALTH).setBaseValue(900.0)
+      e.setHealth(900)
+      e.getAttribute(MKAttr.ATTACK_DAMAGE).setBaseValue(18.0)
+      e.getAttribute(MKAttr.MOVEMENT_SPEED).setBaseValue(0.32)
+      e.getAttribute(MKAttr.ARMOR).setBaseValue(12.0)
+    } catch (er) { }
+    p.server.runCommandSilent('bossbar remove mkstory:witch')
+    p.server.runCommandSilent('bossbar add mkstory:witch "§5星之魔女 · 陶枝"')
+    p.server.runCommandSilent('bossbar set mkstory:witch max 900')
+    p.server.runCommandSilent('bossbar set mkstory:witch value 900')
+    p.server.runCommandSilent('bossbar set mkstory:witch players ' + p.username)
+    p.server.runCommandSilent('bossbar set mkstory:witch visible true')
+    MK_WITCH.phase = 1
+    MK_WITCH.nameTimer = 0
+    mkTitle(p, '§5第四夜', '她是来收账的。')
+    mkSound(p, 'minecraft:entity.wither.spawn', 0.7, 1.3)
+    mkSay(p, '§5[ 已核销：4 份 · 账平 ]')
+  } catch (err) {
+    p.tell('§c召唤失败：' + err)
+    console.error('[MKSTORY] witch spawn failed: ' + err)
+  }
+}
+
+function mkWitchTick(server) {
+  // 没有在打 Boss 时不扫描，避免每 tick 遍历实体区域
+  if (!MK_WITCH.phase || MK_WITCH.phase === 0) return
+  var witch = null
+  // 直接遍历玩家附近的实体（简单可靠）
+  var players = server.players
+  for (var i = 0; i < players.length; i++) {
+    var p = players[i]
+    var near = p.level.getEntitiesWithin(p.boundingBox.inflate(96))
+    for (var k = 0; k < near.length; k++) {
+      if (near[k].tags && near[k].tags.contains('mk_witch')) { witch = near[k]; break }
+    }
+    if (witch) break
+  }
+  if (!witch) { MK_WITCH.phase = 0; return }
+
+  MK_WITCH.nameTimer++
+  var maxHp = 900.0
+  try { maxHp = witch.getAttribute(MKAttr.MAX_HEALTH).getValue() } catch (e0) { }
+  var ratio = (maxHp > 0) ? (witch.health / maxHp) : 0
+
+  // 二阶段：半血召唤 + 开始念名字
+  if (ratio <= 0.5 && MK_WITCH.phase < 2) {
+    MK_WITCH.phase = 2
+    for (var j = 0; j < 4; j++) {
+      mkSpawnAt(witch.level, String(witch.level.dimension), 'minecraft:zombie {Tags:["mk_silent"]}', witch.x + j - 2, witch.y, witch.z + 3)
+    }
+    witch.level.getServer().runCommandSilent('title @a times 8 50 24')
+    witch.level.getServer().runCommandSilent('title @a subtitle {"text":"——她开始念名字了。","color":"gray"}')
+    witch.level.getServer().runCommandSilent('title @a title {"text":"§5对账","color":"light_purple"}')
+  }
+  // 三阶段：30% 加速
+  if (ratio <= 0.3 && MK_WITCH.phase < 3) {
+    MK_WITCH.phase = 3
+    try { witch.getAttribute(MKAttr.MOVEMENT_SPEED).setBaseValue(0.42) } catch (e) { }
+    try { witch.getAttribute(MKAttr.ATTACK_DAMAGE).setBaseValue(24.0) } catch (e) { }
+    witch.level.getServer().runCommandSilent('title @a subtitle {"text":"「我叫陶枝。我爹没敢划我。」","color":"gray"}')
+    witch.level.getServer().runCommandSilent('title @a title {"text":"§5清算","color":"red"}')
+    mkSayTo(witch.level.getServer(), '§5星之魔女：§f「你身上有四个人的味道。你签了几份？」')
+  }
+  // 念名字：每 100 tick 让一个村民消失一下
+  if (MK_WITCH.phase >= 2 && MK_WITCH.nameTimer % 100 === 0) {
+    var p0 = witch.level.getNearestPlayer(witch, 48)
+    if (p0) {
+      var vil = p0.level.getEntitiesWithin(p0.boundingBox.inflate(40))
+      for (var vi = 0; vi < vil.length; vi++) {
+        try {
+          if (vil[vi].type !== 'minecraft:villager') continue
+          var target = vil[vi]
+          target.setInvisible(true)
+          var sv = p0.server
+          mkLater(sv, 80, function () { try { target.setInvisible(false) } catch (e2) { } })
+          mkSay(p0, '§8（' + '一个名字' + '被念到了。有人不见了。）')
+          break
+        } catch (e3) { }
+      }
+    }
+  }
+}
+
+function mkSayTo(server, text) {
+  var players = server.players
+  for (var i = 0; i < players.length; i++) players[i].tell(text)
+}
+
+// ---------------- 章节推进 ----------------
+function mkStartChapter(p) {
+  var c = mkChapter(p)
+  if (!c) { p.tell('§c所有章节都已完成。用 §f/mkendinga~d§c 收尾，或 §f/mkreset§c 重来。'); return }
+  mkSetStep(p, 0)
+  mkTitle(p, c.name, '刻痕 ' + (mkLoops(p) + 1) + ' 道')
+  mkSay(p, c.brief)
+  mkChapterFx(p, c.id)
+  var s = c.steps[0]
+  if (s && s.type === 'talk') mkShowNode(p, s.node)
+  mkHud(p)
+}
+
 function mkChapterFx(p, chId) {
   var s = p.server
-  var dim = p.level.dimension
   if (chId === 'ch1') {
     s.runCommandSilent('time set 12000')
     s.runCommandSilent('weather clear 6000')
-    s.runCommandSilent('playsound minecraft:block.beacon.deactivate master ' + p.username + ' ~ ~ ~ 1 0.8')
   } else if (chId === 'ch2') {
     s.runCommandSilent('weather rain 4000')
     s.runCommandSilent('time set 14000')
-    s.runCommandSilent('playsound minecraft:weather.rain.enter master ' + p.username + ' ~ ~ ~ 1 1')
+    s.runCommandSilent('effect give ' + p.username + ' minecraft:darkness 6 0 true')
   } else if (chId === 'ch3') {
-    s.runCommandSilent('effect give ' + p.username + ' minecraft:water_breathing 1200 0 true')
-    s.runCommandSilent('effect give ' + p.username + ' minecraft:night_vision 600 0 true')
-    s.runCommandSilent('playsound minecraft:ambient.underwater.enter master ' + p.username + ' ~ ~ ~ 1 1')
-    s.runCommandSilent('particle minecraft:bubble_column_up ' + Math.floor(p.x) + ' ' + Math.floor(p.y + 1) + ' ' + Math.floor(p.z) + ' 1 1 1 0.02 40 normal')
-  } else if (chId === 'ch4') {
     s.runCommandSilent('time set 6000')
-    s.runCommandSilent('weather clear 8000')
+    s.runCommandSilent('weather clear 6000')
     s.runCommandSilent('particle minecraft:cherry_leaves ' + Math.floor(p.x) + ' ' + Math.floor(p.y + 2) + ' ' + Math.floor(p.z) + ' 3 2 3 0.01 80 normal')
-    s.runCommandSilent('playsound minecraft:music.overworld.flower_forest master ' + p.username + ' ~ ~ ~ 0.7 1')
-  } else if (chId === 'ch5') {
+  } else if (chId === 'ch4') {
     s.runCommandSilent('time set 18000')
-    s.runCommandSilent('weather clear 20000')
     s.runCommandSilent('stopsound ' + p.username + ' music')
     s.runCommandSilent('effect give ' + p.username + ' minecraft:darkness 8 0 true')
   }
 }
 
-// ---------------- 目标 HUD（actionbar） ----------------
-function mkHud(p) {
-  var s = mkStory(p)
-  if (!s.chapter) return
-  var step = s.chapter.steps[s.step]
-  if (!step) return
-  var d = p.persistentData
-  var prog = ''
-  if (step.type === 'kill') prog = ' §7' + Math.min(d.getInt('mkKillCount_' + step.tag), step.n) + '/' + step.n
-  else if (step.type === 'light') prog = ' §7' + Math.min(d.getInt('mkLitCount'), step.n) + '/' + step.n
-  else if (step.type === 'collect') prog = ' §7' + Math.min(mkCountItem(p, step.item), step.n) + '/' + step.n
-  p.server.runCommandSilent('title ' + p.username + ' actionbar {"text":' + JSON.stringify('§e▸ ' + step.text + prog) + ',"color":"yellow"}')
-}
-
-// ---------------- 物证门禁 ----------------
-function mkHasItem(p, itemId, n) { return mkCountItem(p, itemId) >= (n || 1) }
-function mkGateCheck(p, step) {
-  if (!step || !step.gate) return true
-  if (mkHasItem(p, step.gate.item, step.gate.n)) return true
-  mkSay(p, '§c还差一件东西：§f' + step.gate.label + ' §7（' + (step.gate.n || 1) + ' 个 ' + step.gate.item + '）')
-  return false
-}
-
-// ---------------- 章节推进 ----------------
-function mkStoryStage(p, n) {
-  p.persistentData.putInt('mkStoryStage', n)
-  p.persistentData.putInt('mkObjStep', 0)
-}
-function mkStoryStart(p) {
-  var s = mkStory(p)
-  if (!s.chapter) { mkSay(p, '§6主线已完结。想重来：/mkstory reset'); return }
-  mkTitle(p, s.chapter.title, s.chapter.briefing)
-  mkSound(p, 'minecraft:ui.toast.challenge_complete', 1, 1)
-  mkChapterFx(p, s.chapter.id)
-  mkSay(p, '§7' + s.chapter.briefing)
-  mkSay(p, '§6目标 · §f' + mkStepText(s.chapter, 0))
-}
-function mkStepText(ch, i) {
-  if (!ch || i >= ch.steps.length) return '（本章已完成）'
-  return ch.steps[i].text
-}
-
-function mkAdvanceStep(p) {
-  var s = mkStory(p)
-  if (!s.chapter) return
-  var next = s.step + 1
-  p.persistentData.putInt('mkObjStep', next)
-  if (next >= s.chapter.steps.length) {
-    mkCompleteChapter(p)
-  } else {
-    mkSound(p, 'minecraft:entity.experience_orb.pickup', 1, 1.6)
-    mkSay(p, '§a✔ 目标完成 · §f' + mkStepText(s.chapter, next))
+function mkFinishChapter(p) {
+  var c = mkChapter(p)
+  if (!c) return
+  var last = mkLoops(p)
+  // 奖励
+  if (c.id === 'ch1') {
+    p.give(Item.of('minecraft:compass'))
+    p.server.runCommandSilent('xp add ' + p.username + ' 300 points')
+    mkSay(p, '§a获得：潮汐罗盘、300 点经验')
+  } else if (c.id === 'ch2') {
+    p.server.runCommandSilent('xp add ' + p.username + ' 500 points')
+    mkSay(p, '§a获得：500 点经验')
+    if (mkFlag(p, 'mercy')) mkSay(p, '§7账本上，你留了白。')
+  } else if (c.id === 'ch3') {
+    p.give(Item.of('minecraft:nether_star'))
+    mkSay(p, '§d获得：誓约之证（下界之星）')
+    mkSay(p, '§7描述：持有者承诺「下一次潮来时，第一个交出自己的名字」。')
   }
+  mkSetStage(p, mkStage(p) + 1)
+  mkParticle(p, 'minecraft:end_rod', 60, 2)
+  mkSound(p, 'minecraft:ui.toast.challenge_complete', 1, 1)
+  var next = mkChapter(p)
+  if (next) {
+    mkTitle(p, '§6' + next.name, '下一幕已经开始了。')
+    mkSay(p, '§7用 §f/mkstart§7 继续。')
+    mkChapterFx(p, next.id)
+  } else {
+    mkSay(p, '§6四幕结束。钟在等你。')
+    mkSay(p, '§7末章：§f/mkendinga|mkendingb|mkendingc|mkendingd')
+  }
+  mkHud(p)
 }
 
-function mkCompleteChapter(p) {
-  var s = mkStory(p)
-  var ch = s.chapter
-  if (!ch) return
-  var r = ch.reward || {}
-  if (r.item) p.server.runCommandSilent('give ' + p.username + ' ' + r.item + ' ' + (r.n || 1))
-  if (r.xp) p.server.runCommandSilent('xp add ' + p.username + ' ' + r.xp + ' points')
-  mkTitle(p, '章节完成', r.title || ch.title)
-  mkSound(p, 'minecraft:ui.toast.challenge_complete', 1, 0.8)
-  p.server.runCommandSilent('particle minecraft:totem_of_undying ~ ~1 ~ 0.6 1 0.6 0.2 60 normal')
-  mkStoryStage(p, s.stage + 1)
-  var ns = mkStory(p)
-  if (ns.chapter) mkChapterFx(p, ns.chapter.id)
-  if (!ns.chapter) {
-    mkSay(p, '§6§l主线《潮汐协议》完结。感谢你陪她们走完这四夜。')
+// ---------------- 结局 ----------------
+function mkEnding(p, key) {
+  var k = (key || '').toLowerCase()
+  var sac = mkNum(p, 'sacrificed')
+  var mercy = mkFlag(p, 'mercy')
+  var resonate = mkFlag(p, 'resonate')
+  var flower = mkFlag(p, 'flower')
+
+  if (k === 'd') {
+    if (!(resonate && mercy && sac === 0)) {
+      p.tell('§c隐藏结局条件不满足：需要「共鸣」路线 + 一个名字都没划 + 持有桂花。')
+      p.tell('§7当前：共鸣=' + resonate + ' 慈悲=' + mercy + ' 划名=' + sac + ' 桂花=' + flower)
+      return
+    }
+  }
+  mkSay(p, '§8§m                                        ')
+  if (k === 'a') {
+    mkSay(p, '§7你把名字写在簿子最后一页。')
+    mkSay(p, '§7世界继续，潮水退去，村子亮着。')
+    mkSay(p, '§8——')
+    mkSay(p, '§7第六次潮来的时候，新的守灯人在灯塔下醒来，')
+    mkSay(p, '§7看到石板上新刻的一行：「灯必须亮着。」')
+    mkSay(p, '§7下面有人用小刀补了一句：「别信这句话。——第五个」')
+    mkSay(p, '§7他把那行字凿掉了。他不知道自己为什么要凿。')
+    mkNextLoop(p)
+    mkSetStage(p, 0)
+    mkSetStep(p, 0)
+    mkSay(p, '§8（刻痕 ' + (mkLoops(p) + 1) + ' 道。用 /mkstart 重新开始。）')
+  } else if (k === 'b') {
+    mkSay(p, '§7你熄掉四盏灯。名字全部归还。')
+    mkSay(p, '§7一夜之间，所有人想起了所有事。')
+    mkSay(p, '§7世界在三天内冷下去，但没有人再忘记谁。')
+    mkSay(p, '§8——')
+    mkSay(p, '§e萤：§f「这次我记得你的名字了。」')
+    mkSay(p, '§e萤：§f「你叫什么来着？」')
+    mkSay(p, '§7她笑着哭：「……我忘了。但我记得我记得过。」')
+    mkSetStage(p, 99)
+  } else if (k === 'c') {
+    mkSay(p, '§7你把自己的名字交给协议，换来「女仆不算记忆」。')
+    mkSay(p, '§7世界活着，她们留下，但没有任何人能说出你是谁。')
+    mkSay(p, '§8——')
+    mkSay(p, '§7她们叫你「你」。这已经足够了。')
+    mkSetStage(p, 99)
+  } else if (k === 'd') {
+    mkSay(p, '§7你在簿子上写「零」，然后烧掉簿子和灯塔。')
+    mkSay(p, '§7协议停止运转。世界开始以「记得」为燃料慢慢变亮。')
+    mkSay(p, '§8——')
+    mkSay(p, '§7潮水退去时，海底露出一座城市的屋顶。')
+    mkSay(p, '§7屋顶上有人写字，字迹很旧：')
+    mkSay(p, '§f§l「灯可以不亮。」')
+    mkSetStage(p, 99)
+  } else {
+    p.tell('§c用法：/mkstory ending a|b|c|d')
+    p.tell('§7a=签（延续） b=停灯（毁灭） c=换名（牺牲） d=隐藏（需共鸣+未划名+桂花）')
     return
   }
-  mkSay(p, '§e—— 新的章节 ——')
-  mkSay(p, '§6' + ns.chapter.title + ' §7· ' + ns.chapter.briefing)
-  mkSay(p, '§7提示：' + ns.chapter.npcLine)
-  mkSay(p, '§a输入 /mkstory 查看目标')
-}
-
-// ---------------- NPC ----------------
-function mkStoryNpc(level, x, y, z, name, model, tag) {
-  try {
-    var e = level.createEntity('touhou_little_maid:maid')
-    e.setPos(x, y, z)
-    e.setCustomName(MKComp.literal('§d' + name))
-    e.setCustomNameVisible(true)
-    e.setPersistenceRequired()
-    e.setNoAi(true)
-    if (tag) e.tags.add(tag)
-    e.tags.add(MK_STORY.npcTag)
-    e.setModelId(model || 'contract_fox:fox_black')
-    level.addFreshEntity(e)
-    return e
-  } catch (err) { console.error('[MKSTORY] spawn npc failed: ' + err); return null }
-}
-
-function mkFindNpc(p, tag, range) {
-  var best = null, bestD = (range || 10) * (range || 10)
-  var list = p.level.getAllEntities()
-  for (var i = 0; i < list.length; i++) {
-    var e = list[i]
-    if (!e.tags || !e.tags.contains(tag)) continue
-    var d = (e.x - p.x) * (e.x - p.x) + (e.z - p.z) * (e.z - p.z)
-    if (d < bestD) { bestD = d; best = e }
-  }
-  return best
-}
-
-// ---------------- 对话 ----------------
-function mkTalk(p, nodeId, chapterTag) {
-  var node = MK_STORY.nodes[nodeId]
-  if (!node) { mkSay(p, '§c（这里没有人说话。）'); return }
-  p.persistentData.putString('mkStoryNode', JSON.stringify({ id: nodeId, ch: chapterTag || '' }))
-  mkSay(p, '§8— — — — — — — — — —')
-  mkSay(p, '§d' + node.who + '§7：')
-  for (var i = 0; i < node.lines.length; i++) mkSay(p, '§f  ' + node.lines[i])
-  var opts = node.options || []
-  for (var j = 0; j < opts.length; j++) {
-    mkClickLine(p, '  §e[' + (j + 1) + '] ' + opts[j].text, '/mkstory pick ' + (j + 1), '点击选择', null)
-  }
-  mkSound(p, 'minecraft:entity.villager.ambient', 0.6, 1.1)
-}
-
-function mkPick(p, idx) {
-  var raw = p.persistentData.getString('mkStoryNode')
-  if (!raw) { mkSay(p, '§7（现在没有在对话。）'); return }
-  var st
-  try { st = JSON.parse(raw) } catch (err) { return }
-  var node = MK_STORY.nodes[st.id]
-  if (!node) return
-  var opt = (node.options || [])[idx - 1]
-  if (!opt) { mkSay(p, '§7（没有这个选项。）'); return }
-  p.persistentData.putString('mkStoryNode', '')
-  mkSay(p, '§7你：' + opt.text)
-  if (opt.act) { mkAct(p, opt.act); return }
-  if (opt.next) { mkTalk(p, opt.next, st.ch); return }
-  mkSay(p, '§7……')
-}
-
-function mkAct(p, act) {
-  switch (act) {
-    case 'startCh1': mkMarkTalked(p, 'mira_intro'); break
-    case 'startCh2': mkMarkTalked(p, 'jenny_intro'); break
-    case 'startCh3': mkMarkTalked(p, 'deacon_intro'); break
-    case 'startCh4': mkMarkTalked(p, 'rin_intro'); break
-    case 'startCh5': mkStartBoss(p); break
-    case 'doneCh1': mkMarkTalked(p, 'mira_report'); break
-    case 'doneCh2': mkMarkTalked(p, 'jenny_build'); break
-    case 'doneCh3': mkMarkTalked(p, 'deacon_after'); break
-    case 'doneCh4':
-      mkSetFlag(p, 'bond')
-      p.server.runCommandSilent('give ' + p.username + ' minecraft:nether_star 1')
-      p.tell('§d你得到了一枚「誓约之证」（下界之星）。终局需要它。')
-      mkMarkTalked(p, 'rin_bond')
-      break
-    case 'doneCh5': mkMarkTalked(p, 'witch_end'); break
-    case 'choicePurify': mkSetFlag(p, 'path_purify'); mkSay(p, '§b（你选择了净化。）'); mkAdvanceStep(p); break
-    case 'choiceResonate': mkSetFlag(p, 'path_resonate'); mkSay(p, '§d（你选择了共鸣。）'); mkAdvanceStep(p); break
-    default: mkSay(p, '§7……')
-  }
-}
-
-// 对话目标：只有当“该说的对话节点”被完成时才推进
-function mkMarkTalked(p, nodeId) {
-  var s = mkStory(p)
-  if (!s.chapter) return
-  var step = s.chapter.steps[s.step]
-  if (!step) return
-  if (step.type === 'talk' && step.node === nodeId) {
-    mkAdvanceStep(p)
-  } else if (step.type === 'choice') {
-    mkAdvanceStep(p)
-  } else {
-    mkSay(p, '§7（他还不想说这些，先把眼前的事办完。）')
-  }
+  mkSound(p, 'minecraft:ui.toast.challenge_complete', 1, 0.8)
+  mkParticle(p, 'minecraft:end_rod', 120, 3)
+  mkSay(p, '§8§m                                        ')
 }
 
 // ---------------- 目标判定 ----------------
-function mkLoc(p, key) {
-  var d = p.persistentData
-  if (!d.getBoolean('mkLoc_' + key)) return null
-  return { x: d.getDouble('mkLocX_' + key), y: d.getDouble('mkLocY_' + key), z: d.getDouble('mkLocZ_' + key) }
-}
-function mkSetLoc(p, key, x, y, z) {
-  var d = p.persistentData
-  d.putBoolean('mkLoc_' + key, true)
-  d.putDouble('mkLocX_' + key, x); d.putDouble('mkLocY_' + key, y); d.putDouble('mkLocZ_' + key, z)
-  var dim = String(p.level.dimension)
-  var auto = {
-    beaconA: '北面礁滩 · 1 号信标',
-    beaconB: '西面沉船 · 2 号信标',
-    beaconC: '东面海蚀洞 · 3 号信标',
-    garden: '旧花园'
-  }
-  p.server.runCommandSilent('give ' + p.username + ' minecraft:compass{LodestonePos:{X:' + Math.floor(x) + ',Y:' + Math.floor(y) + ',Z:' + Math.floor(z) + '},LodestoneDimension:"' + dim + '",LodestoneTracked:0b,display:{Name:' + JSON.stringify('{"text":"' + (auto[key] || key) + '","color":"aqua"}') + '}} 1')
-  mkSay(p, '§b[罗盘] §f' + (auto[key] || key) + ' §7已记录到你的指南针（' + Math.floor(x) + ' ' + Math.floor(y) + ' ' + Math.floor(z) + '）')
+function mkHud(p) {
+  var c = mkChapter(p)
+  if (!c) return
+  var s = c.steps[mkStep(p)]
+  if (!s) return
+  var prog = ''
+  if (s.type === 'kill') prog = ' §7' + Math.min(mkNum(p, 'kills_' + s.tag), s.n) + '/' + s.n
+  else if (s.type === 'light') prog = ' §7' + Math.min(mkNum(p, 'lamps'), s.n) + '/' + s.n
+  p.server.runCommandSilent('title ' + p.username + ' actionbar {"text":' + JSON.stringify('§e▸ ' + s.text + prog) + ',"color":"yellow"}')
 }
 
 function mkCheckObjective(p) {
-  var s = mkStory(p)
-  if (!s.chapter) return
-  var step = s.chapter.steps[s.step]
-  if (!step) return
-  var d = p.persistentData
-
-  if (step.type === 'talk' || step.type === 'choice') return // 由对话推进
-
-  if (step.type === 'reach') {
-    var loc = mkLoc(p, step.loc)
-    if (!loc) { mkAutoLoc(p, step.loc); return }
-    var dx = p.x - loc.x, dy = p.y - loc.y, dz = p.z - loc.z
-    if (dx * dx + dy * dy + dz * dz <= (step.r || 10) * (step.r || 10)) {
-      mkSetFlag(p, 'reached_' + step.loc)
-      mkSound(p, 'minecraft:block.beacon.activate', 1, 1.4)
-      mkAdvanceStep(p)
-    }
-    return
-  }
-
-  if (step.type === 'collect') {
-    var need = step.n || 1
-    var have = mkCountItem(p, step.item)
-    if (have >= need) {
-      mkSay(p, '§a✔ 材料齐了（' + have + '/' + need + '）')
-      mkAdvanceStep(p)
-    }
-    return
-  }
-
-  if (step.type === 'kill') {
-    var killed = d.getInt('mkKillCount_' + (step.tag || 'any'))
-    if (killed >= (step.n || 1)) {
-      mkAdvanceStep(p)
-    }
-    return
-  }
-
-  if (step.type === 'light') {
-    var lit = d.getInt('mkLitCount')
-    if (lit >= (step.n || 4)) mkAdvanceStep(p)
-    return
-  }
-
-  if (step.type === 'boss') {
-    if (p.persistentData.getBoolean('mkFlag_bossDown')) mkAdvanceStep(p)
-    return
-  }
-}
-
-function mkCountItem(p, itemId) {
-  var inv = p.inventory
-  if (inv) {
-    var n = 0
-    try {
-      for (var i = 0; i < inv.getSlots(); i++) {
-        var st = inv.getStackInSlot(i)
-        if (!st.isEmpty() && String(st.item.id) === itemId) n += st.count
-      }
-      return n
-    } catch (e) { }
-  }
-  return 0
-}
-
-function mkAutoLoc(p, key) {
-  // 本章没记录过坐标时，按玩家当前位置做偏移自动布置（首次进入该步骤时）
-  var off = { beaconA: [0, -120], beaconB: [-110, 0], beaconC: [100, 30], garden: [70, -70] }
-  var o = off[key] || [0, 0]
-  mkSetLoc(p, key, p.x + o[0], p.y + 2, p.z + o[1])
-}
-
-// ---------------- 击杀统计 ----------------
-EntityEvents.death(event => {
-  var e = event.entity
-  var src = event.source
-  var killer = src ? src.player : null
-  if (!killer || !e || !e.tags) return
-  var isTide = e.tags.contains('mk_tide') || e.type == 'minecraft:drowned'
-  var isDeep = e.tags.contains('mk_deep') || e.type == 'minecraft:guardian'
-  var isNight = e.tags.contains('mk_nightmare') || e.type == 'minecraft:phantom'
-  if (isTide) addKill(killer, 'mk_tide', isTide)
-  if (isDeep) addKill(killer, 'mk_deep', true)
-  if (isNight) addKill(killer, 'mk_nightmare', true)
-  if (e.tags.contains(MK_STORY.bossTag)) {
-    killer.persistentData.putBoolean('mkFlag_bossDown', true)
-    killer.server.runCommandSilent('bossbar remove mkstory:witch')
-    killer.tell('§6§l星之魔女倒下了。海面安静得像一张纸。')
-  }
-})
-
-function addKill(p, tag, ok) {
-  if (!ok) return
-  var d = p.persistentData
-  var n = d.getInt('mkKillCount_' + tag) + 1
-  d.putInt('mkKillCount_' + tag, n)
-  var s = mkStory(p)
-  if (s.chapter) {
-    var step = s.chapter.steps[s.step]
-    if (step && step.type === 'kill' && step.tag === tag) {
-      p.tell('§7[' + tag + '] ' + Math.min(n, step.n) + '/' + step.n)
-    }
-  }
-}
-
-// ---------------- 点灯目标（潮汐关卡 1）----------------
-BlockEvents.rightClicked(event => {
-  var p = event.player
-  var b = event.block
-  if (!p || !b) return
-  var s = mkStory(p)
-  if (!s.chapter || s.chapter.id !== 'ch1') return
-  var step = s.chapter.steps[s.step]
-  if (!step || step.type !== 'light') return
-  var id = String(b.id)
-  if (id !== 'minecraft:sea_lantern' && id !== 'minecraft:lantern') return
-  var d = p.persistentData
-  var n = d.getInt('mkLitCount') + 1
-  d.putInt('mkLitCount', n)
-  p.server.runCommandSilent('playsound minecraft:block.beacon.activate master ' + p.username + ' ~ ~ ~ 1 1.2')
-  p.server.runCommandSilent('particle minecraft:end_rod ' + Math.floor(b.x) + ' ' + Math.floor(b.y + 1) + ' ' + Math.floor(b.z) + ' 0.3 0.3 0.3 0.05 12 normal')
-  p.tell('§b灯 ' + Math.min(n, step.n) + '/' + step.n)
-})
-
-// ---------------- 终局 BOSS ----------------
-function mkStartBoss(p) {
-  if (!mkFlag(p, 'bond')) {
-    mkSay(p, '§c你还没有和她们立下誓约。先完成第四章（/mkstory）。')
-    return
-  }
-  var server0 = p.server
-  var level = p.level
-  // —— Boss 前静场：10 秒，只留独白与心跳 ——
-  server0.runCommandSilent('stopsound ' + p.username + ' music')
-  server0.runCommandSilent('time set 18000')
-  server0.runCommandSilent('weather clear 20000')
-  mkTitle(p, '§8第四夜', '海面安静得像一张纸。')
-  mkSound(p, 'minecraft:ambient.cave', 0.5, 0.6)
-  var lines = ['……灯很亮。', '可惜照不到自己。', '你听见了吗？海在数你的心跳。']
-  for (var li = 0; li < lines.length; li++) {
-    (function (msg, delay) {
-      mkLater(server0, delay, function () {
-        p.tell('§7星之魔女：' + msg)
-        mkSound(p, 'minecraft:entity.warden.heartbeat', 0.8, 1)
-        p.server.runCommandSilent('particle minecraft:soul_fire_flame ' + Math.floor(p.x) + ' ' + Math.floor(p.y + 1) + ' ' + Math.floor(p.z) + ' 2 1 2 0.01 20 normal')
-      })
-    })(lines[li], 40 + li * 50)
-  }
-  mkLater(server0, 200, function () { mkSpawnWitch(p) })
-  mkSay(p, '§8（她在等你先动手。）')
-}
-
-function mkSpawnWitch(p) {
-  var level = p.level
-  var bx = p.x + 14, by = p.y + 1, bz = p.z
-  for (var cx0 = (bx - 8) >> 4; cx0 <= (bx + 8) >> 4; cx0++) for (var cz0 = (bz - 8) >> 4; cz0 <= (bz + 8) >> 4; cz0++) level.getChunk(cx0, cz0)
-  var boss = level.createEntity('touhou_little_maid:maid')
-  boss.setPos(bx, by, bz)
-  boss.setCustomName(MKComp.literal('§c§l星之魔女 · 第四夜'))
-  boss.setCustomNameVisible(true)
-  boss.setPersistenceRequired()
-  boss.tags.add(MK_STORY.bossTag)
-  boss.setModelId('geckolib:winefox_magical')
-  level.addFreshEntity(boss)
-  try {
-    boss.getAttribute('minecraft:generic.max_health').setBaseValue(900)
-    boss.setHealth(900)
-    boss.getAttribute('minecraft:generic.attack_damage').setBaseValue(18)
-    boss.getAttribute('minecraft:generic.movement_speed').setBaseValue(0.32)
-    boss.getAttribute('minecraft:generic.knockback_resistance').setBaseValue(1)
-    boss.getAttribute('minecraft:generic.armor').setBaseValue(12)
-  } catch (e) { }
-
-  var s = p.server
-  s.runCommandSilent('bossbar add mkstory:witch {"text":"星之魔女 · 第四夜","color":"red","bold":true}')
-  s.runCommandSilent('bossbar set mkstory:witch max 900')
-  s.runCommandSilent('bossbar set mkstory:witch value 900')
-  s.runCommandSilent('bossbar set mkstory:witch players @a')
-  mkTitle(p, '§c第四夜', '海在数你的心跳。')
-  mkSound(p, 'minecraft:entity.wither.spawn', 1, 0.7)
-  p.server.persistentData.putLong('mkBossStart', p.server.tickCount)
-  p.tell('§c【机制】她半血时会召唤潮汐；血量归零才算结束。')
-
-  mkTellAfter(p, 40, '§7星之魔女：灯很亮。可惜照不到自己。')
-}
-
-function mkTellAfter(p, ticks, msg) {
-  // 简单延时（用 server 的 tick 队列不可用，这里退化为一次性提示）
-  p.tell(msg)
-}
-
-// BOSS 三阶段：每 20 tick 维护
-ServerEvents.tick(event => {
-  var server = event.server
-  var t = server.tickCount
-
-  // 玩家目标判定（每 20 tick）
-  mkQueueTick(server)
-
-  if (t % 20 === 0) {
-    var players = server.players
-    for (var i = 0; i < players.length; i++) {
-      var p = players[i]
-      try { mkCheckObjective(p) } catch (err) { }
-    }
-    mkTideSpawner(server, t)
-    mkBossTick(server, t)
-  }
-
-  if (t % 40 === 0) {
-    var hp = server.players
-    for (var hi = 0; hi < hp.length; hi++) {
-      try { mkHud(hp[hi]) } catch (e) { }
-    }
-  }
-
-  // 灯塔四灯进度提示
-  if (t % 100 === 0) {
-    var ps = server.players
-    for (var k = 0; k < ps.length; k++) {
-      var q = ps[k]
-      var s = mkStory(q)
-      if (!s.chapter) continue
-      var st = s.chapter.steps[s.step]
-      if (st && (st.type === 'kill' || st.type === 'light')) {
-        var d = q.persistentData
-        var cur = st.type === 'light' ? d.getInt('mkLitCount') : d.getInt('mkKillCount_' + st.tag)
-        if (cur > 0 && cur < st.n) q.tell('§8[目标] ' + st.text + ' §7' + cur + '/' + st.n)
+  var s = mkCurStep(p)
+  if (!s) return
+  if (s.type === 'kill') {
+    var k = mkNum(p, 'kills_' + s.tag)
+    if (k >= s.n) {
+      p.tell('§a目标完成：' + s.text)
+      var c = mkChapter(p)
+      var ni = mkStep(p) + 1
+      if (c && c.steps[ni]) {
+        mkSetStep(p, ni)
+        var nx = c.steps[ni]
+        if (nx.type === 'talk') mkShowNode(p, nx.node)
+        mkHud(p)
+      } else {
+        mkFinishChapter(p)
       }
     }
-  }
-})
-
-function mkTideSpawner(server, t) {
-  if (t % 200 !== 0) return
-  var players = server.players
-  for (var i = 0; i < players.length; i++) {
-    var p = players[i]
-    var s = mkStory(p)
-    if (!s.chapter) continue
-    var step = s.chapter.steps[s.step]
-    if (!step) continue
-    var wantTide = step.type === 'kill' && step.tag === 'mk_tide'
-    if (!wantTide) continue
-    var d = p.persistentData
-    if (d.getInt('mkKillCount_mk_tide') >= (step.n || 8)) continue
-    var level = p.level
-    var made = 0
-    for (var j = 0; j < 3; j++) {
-      try {
-        var ang = Math.random() * Math.PI * 2
-        var r = 16 + Math.random() * 10
-        var x = Math.floor(p.x + Math.cos(ang) * r)
-        var z = Math.floor(p.z + Math.sin(ang) * r)
-        var y = Math.floor(p.y)
-        var type = ['minecraft:drowned', 'minecraft:husk', 'minecraft:zombie'][Math.floor(Math.random() * 3)]
-        var e = level.createEntity(type)
-        e.setPos(x, y + 1, z)
-        e.tags.add('mk_tide')
-        e.setPersistenceRequired()
-        level.addFreshEntity(e)
-        made++
-      } catch (err) { }
-    }
-    if (made) p.tell('§5潮水送来了 ' + made + ' 个东西。')
-  }
-}
-
-function mkBossTick(server, t) {
-  if (t % 20 !== 0) return
-  var list = []
-  var levels = server.getAllLevels()
-  var it = levels.iterator()
-  while (it.hasNext()) {
-    var lv = it.next()
-    var all = lv.getAllEntities()
-    for (var i = 0; i < all.length; i++) {
-      var e = all[i]
-      if (e.tags && e.tags.contains(MK_STORY.bossTag) && e.isAlive()) list.push(e)
-    }
-  }
-  if (list.length === 0) return
-  var boss = list[0]
-  var hp = boss.health
-  var max = boss.getAttribute('minecraft:generic.max_health').getValue()
-  server.runCommandSilent('bossbar set mkstory:witch value ' + Math.max(0, Math.floor(hp)))
-  var ratio = hp / max
-
-  // 阶段 2：半血召唤潮汐
-  if (ratio <= 0.5 && !boss.persistentData.getBoolean('mkPhase2')) {
-    boss.persistentData.putBoolean('mkPhase2', true)
-    var p0 = boss.level.getNearestPlayer(boss, 40)
-    server.runCommandSilent('execute at ' + boss.uuid + ' run particle minecraft:explosion_emitter ~ ~1 ~ 0.4 0.4 0.4 0.1 30 normal')
-    server.runCommandSilent('execute at ' + boss.uuid + ' run playsound minecraft:entity.wither.spawn hostile @a ~ ~ ~ 1 1.2')
-    if (p0) {
-      p0.tell('§c【阶段二】退潮了——她在把海叫回来。')
-      for (var i2 = 0; i2 < 4; i2++) {
-        try {
-          var a = Math.random() * 6.28, rr = 8
-          var e2 = boss.level.createEntity('minecraft:drowned')
-          e2.setPos(boss.x + Math.cos(a) * rr, boss.y, boss.z + Math.sin(a) * rr)
-          e2.tags.add('mk_tide'); e2.tags.add('mk_deep')
-          boss.level.addFreshEntity(e2)
-        } catch (err2) { }
-      }
-    }
-  }
-  // 阶段 3：30% 起自愈减半攻击更凶
-  if (ratio <= 0.3 && !boss.persistentData.getBoolean('mkPhase3')) {
-    boss.persistentData.putBoolean('mkPhase3', true)
-    try {
-      boss.getAttribute('minecraft:generic.attack_damage').setBaseValue(26)
-      boss.getAttribute('minecraft:generic.movement_speed').setBaseValue(0.40)
-    } catch (e3) { }
-    var p1 = boss.level.getNearestPlayer(boss, 40)
-    if (p1) p1.tell('§4【阶段三】别让她碰到你的名字。')
-    server.runCommandSilent('execute at ' + boss.uuid + ' run particle minecraft:soul_fire_flame ~ ~1 ~ 1 1 1 0.05 80 normal')
   }
 }
 
 // ---------------- 命令 ----------------
-ServerEvents.commandRegistry(event => {
-  var C = event.commands
-  var L = C.literal
-  var IntArg = Java.loadClass('com.mojang.brigadier.arguments.IntegerArgumentType')
-  var StrArg = Java.loadClass('com.mojang.brigadier.arguments.StringArgumentType')
+ServerEvents.commandRegistry(function (event) {
+  var L = event.commands.literal
 
-  function status(p) {
-    var s = mkStory(p)
-    if (!s.chapter) { p.tell('§6主线《潮汐协议》：§a已完结'); return 1 }
-    p.tell('§6§l主线《潮汐协议》 §7· ' + s.chapter.title)
-    p.tell('§7' + s.chapter.briefing)
-    p.tell('§e当前目标 §f' + mkStepText(s.chapter, s.step) + ' §8(' + (s.step + 1) + '/' + s.chapter.steps.length + ')')
-    var path = mkFlag(p, 'path_purify') ? '§b净化' : (mkFlag(p, 'path_resonate') ? '§d共鸣' : '§7未选择')
-    p.tell('§7你的道路：' + path)
-    p.tell('§8/mkstory next <n> 跳章节 | /mkstory npc 摆放 NPC | /mkstory reset 重置')
-    return 1
-  }
-
-  var root = L('mkstory')
-    .executes(function (ctx) { return status(ctx.source.playerOrException) })
-    .then(L('status').executes(function (ctx) { return status(ctx.source.playerOrException) }))
-    .then(L('npc').executes(function (ctx) {
-      var p = ctx.source.playerOrException
-      var s = mkStory(p)
-      var lv = p.level
-      // 按当前章节摆放一组 NPC（哨站）
-      var base = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }
-      mkStoryNpc(lv, base.x + 3, base.y, base.z, '米拉', 'geckolib:winefox_saint', 'mk_npc_mira')
-      mkStoryNpc(lv, base.x + 5, base.y, base.z + 1, '珍妮', 'contract_fox:fox_white', 'mk_npc_jenny')
-      mkStoryNpc(lv, base.x + 7, base.y, base.z - 2, '凛', 'geckolib:sta', 'mk_npc_rin')
-      p.tell('§a哨站 NPC 已摆好（米拉 / 珍妮 / 凛），右键对话用 /mkstory talk <名字拼音>')
-      return 1
-    }))
-    .then(L('talk').executes(function (ctx) { return playTalk(ctx.source.playerOrException, 'auto') }))
-    .then(C.argument('node', StrArg.word()).executes(function (ctx) {
-      return playTalk(ctx.source.playerOrException, ctx.getArgument('node', Java.loadClass('java.lang.String')))
-    }))
-    .then(L('pick').then(C.argument('n', IntArg.integer(1, 9)).executes(function (ctx) {
-      var n = ctx.getArgument('n', Java.loadClass('java.lang.Integer'))
-      mkPick(ctx.source.playerOrException, n)
-      return 1
-    })))
-    .then(L('start').executes(function (ctx) { mkStoryStage(ctx.source.playerOrException, 0); mkStoryStart(ctx.source.playerOrException); return 1 }))
-    .then(L('next').then(C.argument('n', IntArg.integer(0, 9)).executes(function (ctx) {
-      var n = ctx.getArgument('n', Java.loadClass('java.lang.Integer'))
-      var p = ctx.source.playerOrException
-      mkStoryStage(p, n); mkStoryStart(p); return 1
-    })))
-    .then(L('reset').executes(function (ctx) { mkStoryStage(ctx.source.playerOrException, 0); ctx.source.playerOrException.tell('§e主线已重置到第一章。'); return 1 }))
-    .then(L('boss').executes(function (ctx) { mkStartBoss(ctx.source.playerOrException); return 1 }))
-    .then(L('where').executes(function (ctx) {
-      var p = ctx.source.playerOrException
-      var keys = ['beaconA', 'beaconB', 'beaconC', 'garden']
-      for (var i = 0; i < keys.length; i++) {
-        var loc = mkLoc(p, keys[i])
-        p.tell('§8' + keys[i] + ' → ' + (loc ? (Math.floor(loc.x) + ' ' + Math.floor(loc.y) + ' ' + Math.floor(loc.z)) : '未记录'))
+  function simple(name, fn) {
+    event.register(L(name).executes(function (ctx) {
+      try { fn(ctx.source.playerOrException, ctx) } catch (err) {
+        ctx.source.playerOrException.tell('§c出错了：' + err)
+        console.error('[MKSTORY] ' + name + ': ' + err)
       }
       return 1
     }))
-  event.register(root)
+  }
+
+  simple('mkstory', function (p) { mkStatus(p) })
+  simple('mkstatus', function (p) { mkStatus(p) })
+  simple('mknpc', function (p) { mkSpawnNpcs(p) })
+  simple('mkstart', function (p) { mkStartChapter(p) })
+  simple('mkreset', function (p) {
+    var d = mkD(p)
+    d.putInt('mkStage', 0); d.putInt('mkStep', 0)
+    d.putInt('mkN_lamps', 0); d.putInt('mkN_sacrificed', 0)
+    p.tell('§7账本被撕掉了。刻痕还在：' + mkLoops(p) + ' 道。')
+  })
+  simple('mkboss', function (p) {
+    if (!mkFlag(p, 'bond') && mkStage(p) < 3) { p.tell('§c你还没有立下誓约。先走完第三幕。'); return }
+    mkSpawnWitch(p)
+  })
+  simple('mktalk', function (p) {
+    var st = mkCurStep(p)
+    if (st && st.type === 'talk') mkShowNode(p, st.node)
+    else mkSay(p, '§7现在没有人想说话。')
+  })
+  simple('mkwhere', function (p) {
+    p.tell('§7你脚下就是现场。这一幕不需要赶路——东西会来找你。')
+  })
+  // 划名字：划掉离你最近的村民（不用命令参数，避免解析风险）
+  simple('mkledger', function (p) {
+    var st = mkCurStep(p)
+    if (!st || st.type !== 'ledger') { p.tell('§c现在还没有名字簿可以划。'); return }
+    var list = p.level.getEntitiesWithin(p.boundingBox.inflate(32))
+    var target = null
+    for (var i = 0; i < list.length; i++) {
+      try { if (list[i].type === 'minecraft:villager') { target = list[i]; break } } catch (e) { }
+    }
+    if (!target) { p.tell('§c附近没有村民。去村子里再试，或者用 §f/mkmercy§c 选择不划。'); return }
+    var nm = '一个村民'
+    try { nm = String(target.getCustomName() ? target.getCustomName().getString() : '一个村民') } catch (e2) { }
+    try { target.setCustomName(MKComp.literal('（ ）')); target.setCustomNameVisible(true) } catch (e3) { }
+    mkLedger(p, nm)
+  })
+  simple('mkmercy', function (p) { mkLedger(p, 'none') })
+
+  for (var i = 1; i <= 9; i++) {
+    (function (n) {
+      simple('mkpick' + n, function (p) { mkPick(p, n) })
+    })(i)
+  }
+  for (var j = 1; j <= MK_CHAPTERS.length; j++) {
+    (function (n) {
+      simple('mknext' + n, function (p) {
+        mkSetStage(p, n - 1)
+        mkStartChapter(p)
+      })
+    })(j)
+  }
+  var ends = ['a', 'b', 'c', 'd']
+  for (var k = 0; k < ends.length; k++) {
+    (function (key) {
+      simple('mkending' + key, function (p) { mkEnding(p, key) })
+    })(ends[k])
+  }
 })
 
-function playTalk(p, node) {
-  var s = mkStory(p)
-  if (!s.chapter) { p.tell('§7（主线已完结。）'); return 0 }
-  var step = s.chapter.steps[s.step]
-  if (node === 'auto') {
-    if (step && step.type === 'talk') { mkTalk(p, step.node, s.chapter.id); return 1 }
-    if (step && step.type === 'choice') { mkTalk(p, step.node, s.chapter.id); return 1 }
-    // 否则给当前章节的入口对话
-    var entry = { ch1: 'mira_intro', ch2: 'jenny_intro', ch3: 'deacon_intro', ch4: 'rin_intro', ch5: 'witch_intro' }[s.chapter.id]
-    mkTalk(p, entry, s.chapter.id)
-    return 1
+
+function mkStatus(p) {
+  var loops = mkLoops(p)
+  var c = mkChapter(p)
+  p.tell('§8§m                                        ')
+  p.tell('§6《潮汐协议》§7 · 灯塔上的刻痕：§f' + (loops + 1) + ' 道')
+  if (mkStage(p) === 99) {
+    p.tell('§7故事已经结束。§f/mkendinga§7 可以开始下一次轮回。')
+    return
   }
-  mkTalk(p, node, s.chapter.id)
-  return 1
+  if (!c) { p.tell('§7没有正在进行的章节。§f/mkstart'); return }
+  var s = c.steps[mkStep(p)]
+  p.tell('§e' + c.name)
+  p.tell('§7当前目标：§f' + (s ? s.text : '（无）'))
+  if (s && s.type === 'light') p.tell('§7灯：§f' + mkNum(p, 'lamps') + '/' + s.n)
+  if (s && s.type === 'kill') p.tell('§7进度：§f' + mkNum(p, 'kills_' + s.tag) + '/' + s.n)
+  p.tell('§8划掉的名字：' + mkNum(p, 'sacrificed') + ' 份' + (mkFlag(p, 'mercy') ? ' §7（你选择了不划）' : ''))
+  p.tell('§8分支：恨=' + (mkFlag(p, 'hate') ? '是' : '否') + '  共鸣=' + (mkFlag(p, 'resonate') ? '是' : '否') + '  誓约=' + (mkFlag(p, 'bond') ? '是' : '否'))
+  p.tell('§8§m                                        ')
+}
+
+function mkSpawnNpcs(p) {
+  var dim = String(p.level.dimension)
+  var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
+  var specs = [
+    { model: 'geckolib:winefox_saint', name: '§d米拉', dx: 2, dz: 0 },
+    { model: 'geckolib:sta', name: '§b珍妮', dx: -2, dz: 0 },
+    { model: 'geckolib:zhiban_new_year', name: '§a凛', dx: 0, dz: 2 }
+  ]
+  for (var i = 0; i < specs.length; i++) {
+    try {
+      var e = p.level.createEntity('touhou_little_maid:maid')
+      e.setPos(x + specs[i].dx, y + 1, z + specs[i].dz)
+      e.setCustomName(MKComp.literal(specs[i].name))
+      e.setCustomNameVisible(true)
+      e.tags.add('mk_story_npc')
+      try { e.setModelId(specs[i].model) } catch (er) { }
+      e.setPersistenceRequired()
+      p.level.addFreshEntity(e)
+    } catch (err) { p.tell('§c摆 NPC 失败：' + err) }
+  }
+  // 老陶（村民）
+  p.server.runCommandSilent('execute in ' + dim + ' run summon minecraft:villager ' + (x + 3) + ' ' + (y + 1) + ' ' + (z + 2) + ' {Tags:["mk_story_npc"],PersistenceRequired:1b,CustomName:\'{"text":"老陶","color":"gold"}\',CustomNameVisible:1b,Profession:"minecraft:farmer",VillagerData:{profession:"minecraft:farmer",type:"minecraft:plains",level:3}}')
+  mkSay(p, '§7米拉、珍妮、凛站在你面前。老陶在旁边数着什么。')
+}
+
+// ---------------- 事件 ----------------
+BlockEvents.rightClicked(function (event) {
+  try {
+    var p = null
+    try { p = event.player } catch (e1) { }
+    if (!p) { try { p = event.getPlayer() } catch (e2) { } }
+    if (!p) return
+    var s = mkCurStep(p)
+    if (s && s.type === 'light') mkLightUp(p)
+  } catch (err) { console.error('[MKSTORY] rightClick: ' + err) }
+})
+
+EntityEvents.death(function (event) {
+  try {
+    var e = null
+    try { e = event.entity } catch (e1) { }
+    if (!e) { try { e = event.getEntity() } catch (e2) { } }
+    if (!e || !e.tags) return
+    var tag = ''
+    if (e.tags.contains('mk_silent')) tag = 'mk_silent'
+    else if (e.tags.contains('mk_nightmare')) tag = 'mk_nightmare'
+    else if (e.tags.contains('mk_witch')) tag = 'mk_witch'
+    if (!tag) return
+
+    var src = null
+    try { src = event.source } catch (e1) { }
+    if (!src) { try { src = event.getSource() } catch (e2) { } }
+    var attacker = null
+    if (src) {
+      try { attacker = src.player } catch (e3) { }
+      if (!attacker) { try { attacker = src.getPlayer() } catch (e4) { } }
+    }
+    if (attacker) {
+      mkAddNum(attacker, 'kills_' + tag, 1)
+      if (tag === 'mk_silent' && mkNum(attacker, 'kills_mk_silent') === 1) {
+        attacker.tell('§7它掉了一件东西：湿透的围裙（上面绣着半个「满」字）。')
+        attacker.server.runCommandSilent('give ' + attacker.username + ' minecraft:leather_chestplate{display:{Name:\'{"text":"湿透的围裙"}\'}} 1')
+      }
+      mkCheckObjective(attacker)
+    }
+    if (tag === 'mk_witch') {
+      var p = attacker
+      if (p) {
+        p.server.runCommandSilent('bossbar remove mkstory:witch')
+        p.server.runCommandSilent('title ' + p.username + ' times 10 60 30')
+        p.server.runCommandSilent('title ' + p.username + ' subtitle {"text":"她死了。她没有还手。","color":"gray"}')
+        p.server.runCommandSilent('title ' + p.username + ' title {"text":"§5账平","color":"light_purple"}')
+        p.give(Item.of('minecraft:glow_berries'))
+        p.tell('§7她掉了一枝烧焦的桂花（用发光浆果代替）。')
+        mkSetFlag(p, 'flower')
+        mkSetFlag(p, 'bossDown')
+        mkSetStep(p, 2)
+        p.tell('§7钟响了。（/mkendinga 签下 /mkendingb 停灯 /mkendingc 换名 /mkendingd 隐藏）')
+      }
+    }
+  } catch (err) { console.error('[MKSTORY] death: ' + err) }
+})
+
+ServerEvents.tick(function (event) {
+  var server = null
+  try { server = event.server } catch (e1) { }
+  if (!server) { try { server = event.getServer() } catch (e2) { } }
+  if (!server) return
+  mkQueueTick(server)
+  var t = server.tickCount
+  if (t % 20 !== 0) return
+  mkWTickSafe(server)
+  if (t % 40 !== 0) return
+  var players = server.players
+  for (var i = 0; i < players.length; i++) {
+    try { mkHud(players[i]) } catch (e) { }
+  }
+})
+
+function mkWTickSafe(server) {
+  try { mkWitchTick(server) } catch (err) { }
 }
