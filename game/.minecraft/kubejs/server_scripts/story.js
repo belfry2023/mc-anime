@@ -721,9 +721,77 @@ function mkSpawnWitch(p) {
   }
 }
 
+
+// ---------------- 星之魔女 AI（TLM 女仆没有战斗脑，脚本驱动） ----------------
+function mkWitchAI(witch) {
+  try {
+    if (!witch) return
+    try { if (witch.health <= 0) return } catch (eh) { return }
+    var players = witch.level.getServer().players
+    var best = null, bd = 64
+    for (var i = 0; i < players.length; i++) {
+      try {
+        var d0 = witch.distanceToEntity(players[i])
+        if (d0 < bd) { bd = d0; best = players[i] }
+      } catch (e) { }
+    }
+    if (!best) return
+    try { witch.getLookControl().setLookAt(best, 40, 40) } catch (e1) { }
+    if (bd > 2.6) {
+      try { witch.getNavigation().moveTo(best.x, best.y, best.z, 1.2) } catch (e2a) { try { witch.getNavigation().moveTo(best, 1.2) } catch (e2) { } }
+      // 卡住检测：30 tick 没挪窝就“闪现”到玩家身边（魔女会瞬移很合理）
+      try {
+        var lx = (MK_WITCH.lx === undefined) ? witch.x : MK_WITCH.lx
+        var lz = (MK_WITCH.lz === undefined) ? witch.z : MK_WITCH.lz
+        if (Math.abs(witch.x - lx) < 0.35 && Math.abs(witch.z - lz) < 0.35) {
+          MK_WITCH.stuck = (MK_WITCH.stuck || 0) + 1
+        } else {
+          MK_WITCH.stuck = 0
+          MK_WITCH.lx = witch.x
+          MK_WITCH.lz = witch.z
+        }
+        if (MK_WITCH.stuck > 30) {
+          MK_WITCH.stuck = 0
+          var ang = Math.random() * Math.PI * 2
+          witch.teleportTo(best.x + Math.cos(ang) * 2, best.y, best.z + Math.sin(ang) * 2)
+          witch.level.getServer().runCommandSilent('particle minecraft:large_smoke ' + Math.floor(witch.x) + ' ' + Math.floor(witch.y + 1) + ' ' + Math.floor(witch.z) + ' 0.4 0.6 0.4 0.02 20 normal')
+          witch.level.getServer().runCommandSilent('playsound minecraft:entity.enderman.teleport player @a[distance=..40] ' + Math.floor(witch.x) + ' ' + Math.floor(witch.y) + ' ' + Math.floor(witch.z) + ' 1 0.8')
+        }
+      } catch (est) { }
+      try {
+        var mv = witch.getDeltaMovement()
+        if (witch.horizontalCollision && witch.onGround) witch.setDeltaMovement(mv.x, 0.42, mv.z)
+      } catch (e3) { }
+    } else {
+      try { witch.getNavigation().stop() } catch (e4) { }
+      MK_WITCH.melee = (MK_WITCH.melee || 0) + 1
+      if (MK_WITCH.melee % 20 === 0) {
+        var dmg = (MK_WITCH.phase >= 3) ? 12 : 8
+        try { best.hurt(witch.level.damageSources().mobAttack(witch), dmg) } catch (e5) { }
+        try { witch.swing('main_hand') } catch (e6) { }
+        try { witch.level.getServer().runCommandSilent('execute at @e[tag=mk_witch,limit=1] run playsound minecraft:entity.player.attack.sweep player @a[distance=..40] ~ ~ ~ 0.9 0.8') } catch (e7) { }
+      }
+    }
+    MK_WITCH.ranged = (MK_WITCH.ranged || 0) + 1
+    if (bd > 3.5 && bd < 28 && MK_WITCH.ranged % 60 === 0) {
+      var dmg2 = (MK_WITCH.phase >= 3) ? 10 : 6
+      try { best.hurt(witch.level.damageSources().mobAttack(witch), dmg2) } catch (e8) { }
+      try {
+        var srv = witch.level.getServer()
+        srv.runCommandSilent('particle minecraft:soul_fire_flame ' + Math.floor(best.x) + ' ' + Math.floor(best.y + 1) + ' ' + Math.floor(best.z) + ' 0.3 0.4 0.3 0.02 24 normal')
+        srv.runCommandSilent('execute at @e[tag=mk_witch,limit=1] run playsound minecraft:entity.blaze.shoot player @a[distance=..40] ~ ~ ~ 1 0.9')
+      } catch (e9) { }
+    }
+  } catch (err) { }
+}
+
 function mkWitchTick(server) {
   // 没有在打 Boss 时不扫描，避免每 tick 遍历实体区域
-  if (!MK_WITCH.phase || MK_WITCH.phase === 0) return
+  MK_WITCH.scan = (MK_WITCH.scan || 0) + 1
+  if (!MK_WITCH.phase || MK_WITCH.phase === 0) {
+    // 热重载后 phase 会归零；每 10 tick 找一次场上的魔女，找到就直接接管
+    if (MK_WITCH.scan % 10 !== 0) return
+  }
   var witch = null
   // 直接遍历玩家附近的实体（简单可靠）
   var players = server.players
@@ -736,6 +804,13 @@ function mkWitchTick(server) {
     if (witch) break
   }
   if (!witch) { MK_WITCH.phase = 0; return }
+  if (MK_WITCH.phase === 0) {
+    MK_WITCH.phase = 1
+    MK_WITCH.nameTimer = 0
+    console.info('[MKSTORY] 重新接管场上的星之魔女 AI')
+  }
+
+  mkWitchAI(witch)
 
   MK_WITCH.nameTimer++
   var maxHp = 900.0
@@ -1057,7 +1132,27 @@ ServerEvents.commandRegistry(function (event) {
 
   simple('mkstory', function (p) { mkStatus(p) })
   simple('mkstatus', function (p) { mkStatus(p) })
-  simple('mknpc', function (p) { mkSpawnNpcs(p) })
+  
+simple('mkwitchai', function (p) {
+  var players = p.server.players
+  var witch = null
+  var near = p.level.getEntitiesWithin(p.boundingBox.inflate(128))
+  for (var i = 0; i < near.length; i++) {
+    try { if (near[i].tags && near[i].tags.contains('mk_witch')) { witch = near[i]; break } } catch (e) { }
+  }
+  if (!witch) { p.tell('§c附近 128 格内没有找到星之魔女（mk_witch）'); return }
+  var d = -1
+  try { d = p.distanceToEntity(witch) } catch (e2) { }
+  var navOk = 'n/a'
+  try { navOk = String(!!witch.getNavigation()) } catch (e3) { navOk = 'ERR ' + e3 }
+  p.tell('§b[魔女诊断]§7 找到实体；距离 ' + Math.round(d) + ' 格；phase=' + MK_WITCH.phase +
+    '；血量 ' + Math.round(witch.health) + '；导航=' + navOk)
+  MK_WITCH.phase = 1
+  mkWitchAI(witch)
+  p.tell('§7已强制跑一次 AI；若她仍不动，把上面这行发给我。')
+})
+
+simple('mknpc', function (p) { mkSpawnNpcs(p) })
   simple('mkstart', function (p) { mkStartChapter(p) })
   simple('mkreset', function (p) {
     var d = mkD(p)
