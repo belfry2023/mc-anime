@@ -158,6 +158,21 @@ const api = runner(global.Java, global.Platform, global.ServerEvents, global.Blo
   global.EntityEvents, global.PlayerEvents, global.Item, global.NBT, global.Text, console);
 console.log('LOAD OK');
 
+
+// kill 命令要真的删掉实体（否则测不出「清场重摆」）
+const _rcs = server.runCommandSilent;
+server.runCommandSilent = (c) => {
+  _rcs(c);
+  if (c.indexOf('kill @e') >= 0 && c.indexOf('mk_story_npc') >= 0) {
+    for (const e of entities) {
+      try { if (!e._dead && e.tags && e.tags.contains('mk_story_npc')) e._dead = true; } catch (x) { }
+    }
+    // 村民是靠命令合成的，清场后要允许同名命令再次合成
+    try { if (spawnVillagersFromCmds.done) spawnVillagersFromCmds.done = {}; } catch (y) {
+    }
+  }
+};
+
 let fails = 0;
 function check(name, ok, extra) {
   console.log((ok ? '  OK   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
@@ -167,43 +182,44 @@ function npcList() {
   spawnVillagersFromCmds();
   return entities.filter((e) => !e._dead && e.tags && e.tags.contains('mk_story_npc'));
 }
-function tagged(key) { return npcList().filter((e) => e.tags.contains('mk_npc_' + key)); }
+function tagged(k) { return npcList().filter((e) => e.tags.contains('mk_npc_' + k)); }
 
 A.x = 10; A.y = 64; A.z = 10;
-api.mkEnsureNpcs(A);
-check('首次生成 4 个', npcList().length === 4, 'now=' + npcList().length);
-check('米拉/珍妮/凛/老陶 各 1 个',
-  tagged('mila').length === 1 && tagged('jenny').length === 1 && tagged('rin').length === 1 && tagged('taotao').length === 1,
+// 1) 摆一次 = 4 个
+api.mkSpawnNpcs(A);
+check('摆一次 4 个', npcList().length === 4, 'now=' + npcList().length);
+check('四个名字各 1', ['mila', 'jenny', 'rin', 'taotao'].every((k) => tagged(k).length === 1),
   ['mila', 'jenny', 'rin', 'taotao'].map((k) => k + '=' + tagged(k).length).join(' '));
 
-const before = npcList().length;
-api.mkEnsureNpcs(A);
-check('重复调用不增员', npcList().length === before, 'now=' + npcList().length);
+// 2) 再摆一次：仍然只有 4 个（旧的被 kill 掉）
+api.mkSpawnNpcs(A);
+check('再摆一次仍是 4 个', npcList().length === 4, 'now=' + npcList().length);
+check('凛没有变两个', tagged('rin').length === 1, 'rin=' + tagged('rin').length);
 
-// 模拟旧版本留下的重复：只有 mk_story_npc、带同样专属 tag
-for (let k = 0; k < 2; k++) {
+// 3) 手动塞 3 个重复的凛（模拟旧 bug 残留），再摆 → 只剩 1 个
+for (let k = 0; k < 3; k++) {
   const dup = level.createEntity('touhou_little_maid:maid');
   dup.tags.add('mk_story_npc');
-  dup.tags.add('mk_npc_mila');
-  dup.setPos(A.x + 30 + k, A.y, A.z);
+  dup.tags.add('mk_npc_rin');
+  dup.setPos(A.x + 20 + k, A.y, A.z);
 }
-api.mkEnsureNpcs(A);
-check('清掉重复后仍 4 个', npcList().length === 4, 'now=' + npcList().length);
-check('米拉只剩 1 个', tagged('mila').length === 1, 'mila=' + tagged('mila').length);
+check('塞完后确实多了', tagged('rin').length === 4, 'rin=' + tagged('rin').length);
+api.mkSpawnNpcs(A);
+check('清场后凛只剩 1 个', tagged('rin').length === 1, 'rin=' + tagged('rin').length);
+check('总数回到 4', npcList().length === 4, 'now=' + npcList().length);
 
-// 认不出来的（没有专属 tag、名字也认不出）绝不能被删
-const stranger = level.createEntity('minecraft:zombie');
-stranger.tags.add('mk_story_npc');
-stranger.setPos(A.x + 5, A.y, A.z);
+// 4) mkEnsureNpcs 在人就在附近时什么都不做
+const n0 = npcList().length;
 api.mkEnsureNpcs(A);
-check('认不出的不动它', npcList().filter((e) => e === stranger && !e._dead).length === 1);
+check('有人在附近就不重复摆', npcList().length === n0, 'now=' + npcList().length);
 
-// 玩家跑远：NPC 被挪过来而不是再生成一批
-A.x = 300; A.y = 64; A.z = 300;
-api.mkEnsureNpcs(A);
-const near = npcList().filter((e) => Math.abs(e.x - A.x) < 8 && Math.abs(e.z - A.z) < 8);
-check('跑远后被我方 NPC 跟上', near.length >= 4, 'near=' + near.length);
-check('总数没有翻倍', npcList().length <= 5, 'now=' + npcList().length);
+// 5) 跑到很远：30 秒冷却后才会把人叫过来，且只有一套
+A.x = 500; A.y = 64; A.z = 500;
+api.mkEnsureNpcs(A);          // 第一次：cooldown 写入
+const n1 = npcList().length;
+check('第一次叫人不翻倍', n1 === 4, 'now=' + n1);
+api.mkEnsureNpcs(A);          // 冷却内：不动
+check('冷却内不再摆', npcList().length === n1, 'now=' + npcList().length);
 
 console.log('\n结果：' + (fails === 0 ? 'ALL PASS' : fails + ' FAIL'));
 process.exitCode = fails === 0 ? 0 : 1;

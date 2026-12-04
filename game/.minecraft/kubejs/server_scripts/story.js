@@ -1111,9 +1111,47 @@ function mkStatus(p) {
   p.tell('§8§m                                        ')
 }
 
-function mkSpawnNpcs(p) {
-  return mkEnsureNpcs(p)
+function mkNpcClear(p) {
+  var dim = String(p.level.dimension)
+  try { p.server.runCommandSilent('execute in ' + dim + ' run kill @e[type=!minecraft:player,tag=mk_story_npc]') } catch (e) { console.error('[MKSTORY] clear npc: ' + e) }
 }
+
+function mkSpawnNpcs(p) {
+  // 先把旧的（包括历史上重复出来的）全清掉，保证永远只有一套
+  mkNpcClear(p)
+  var dim = String(p.level.dimension)
+  var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
+  var slots = [
+    { key: 'mila', name: '§d米拉', model: 'geckolib:winefox_saint', dx: 2, dz: 0, kind: 'maid' },
+    { key: 'jenny', name: '§b珍妮', model: 'geckolib:sta', dx: -2, dz: 0, kind: 'maid' },
+    { key: 'rin', name: '§a凛', model: 'geckolib:zhiban_new_year', dx: 0, dz: 2, kind: 'maid' },
+    { key: 'taotao', name: '§6老陶', model: null, dx: 3, dz: 2, kind: 'villager' }
+  ]
+  var made = 0
+  for (var i = 0; i < slots.length; i++) {
+    var sl = slots[i]
+    var tx = x + sl.dx, ty = y + 1, tz = z + sl.dz
+    try {
+      if (sl.kind === 'maid') {
+        var m = p.level.createEntity('touhou_little_maid:maid')
+        m.setPos(tx, ty, tz)
+        try { m.setCustomName(MKComp.literal(sl.name)); m.setCustomNameVisible(true) } catch (en) { }
+        m.tags.add('mk_story_npc')
+        m.tags.add('mk_npc_' + sl.key)
+        try { m.setModelId(sl.model) } catch (er) { }
+        m.setPersistenceRequired()
+        p.level.addFreshEntity(m)
+      } else {
+        p.server.runCommandSilent('execute in ' + dim + ' run summon minecraft:villager ' + tx + ' ' + ty + ' ' + tz +
+          ' {Tags:["mk_story_npc","mk_npc_' + sl.key + '"],PersistenceRequired:1b,CustomName:\'{"text":"老陶","color":"gold"}\',CustomNameVisible:1b,Profession:"minecraft:farmer",VillagerData:{profession:"minecraft:farmer",type:"minecraft:plains",level:3}}')
+      }
+      made++
+    } catch (err) { p.tell('§c摆 NPC 失败：' + err) }
+  }
+  if (made > 0) mkSay(p, '§7米拉、珍妮、凛站在你面前。老陶在旁边数着什么。')
+  return made
+}
+
 
 function mkSetPos(p, key, x, y, z) { mkWriteAll(p, 'mkPos_' + key, 'str', x + ',' + y + ',' + z) }
 function mkGetPos(p, key) {
@@ -1271,72 +1309,15 @@ function mkAllNpcs(level) {
 
 // 保证场上「每个名字只有一个」：缺的补、太远的挪过来、多出来的删掉
 function mkEnsureNpcs(p) {
-  var dim = String(p.level.dimension)
-  var x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z)
-  var slots = [
-    { key: 'mila', plain: '米拉', name: '§d米拉', model: 'geckolib:winefox_saint', dx: 2, dz: 0, kind: 'maid' },
-    { key: 'jenny', plain: '珍妮', name: '§b珍妮', model: 'geckolib:sta', dx: -2, dz: 0, kind: 'maid' },
-    { key: 'rin', plain: '凛', name: '§a凛', model: 'geckolib:zhiban_new_year', dx: 0, dz: 2, kind: 'maid' },
-    { key: 'taotao', plain: '老陶', name: '§6老陶', model: null, dx: 3, dz: 2, kind: 'villager' }
-  ]
-  var list = mkAllNpcs(p.level)
-  var best = {}
-  var removed = 0
-  for (var i = 0; i < list.length; i++) {
-    var e = list[i]
-    var key = null
-    // 1) 优先看专属 tag（最稳，不受显示名影响）
-    for (var s0 = 0; s0 < slots.length; s0++) {
-      try { if (e.tags && e.tags.contains('mk_npc_' + slots[s0].key)) { key = slots[s0].key; break } } catch (e0) { }
-    }
-    // 2) 老版本 NPC 没有专属 tag，退回按显示名认
-    if (!key) {
-      var nm = ''
-      try { nm = String(e.getName().getString()).replace(/§./g, '') } catch (e1) { }
-      for (var s1 = 0; s1 < slots.length; s1++) { if (nm && nm.indexOf(slots[s1].plain) >= 0) { key = slots[s1].key; break } }
-    }
-    if (!key) continue   // 认不出来的不碰，绝不误删
-    var d = 1e9
-    try { d = p.distanceToEntity(e) } catch (e2) { }
-    if (!best[key]) { best[key] = { e: e, d: d }; continue }
-    if (d < best[key].d) {
-      try { best[key].e.discard(); removed++ } catch (e3) { }
-      best[key] = { e: e, d: d }
-    } else {
-      try { e.discard(); removed++ } catch (e4) { }
-    }
-  }
-  var made = 0, moved = 0
-  for (var s = 0; s < slots.length; s++) {
-    var sl = slots[s]
-    var tx = x + sl.dx, ty = y + 1, tz = z + sl.dz
-    var hit = best[sl.key]
-    if (hit) {
-      if (hit.d > 24) { try { hit.e.teleportTo(tx, ty, tz); moved++ } catch (e5) { } }
-      continue
-    }
-    try {
-      if (sl.kind === 'maid') {
-        var m = p.level.createEntity('touhou_little_maid:maid')
-        m.setPos(tx, ty, tz)
-        try { m.setCustomName(MKComp.literal(sl.name)); m.setCustomNameVisible(true) } catch (en) { }
-        m.tags.add('mk_story_npc')
-        m.tags.add('mk_npc_' + sl.key)
-        try { m.setModelId(sl.model) } catch (er) { }
-        m.setPersistenceRequired()
-        p.level.addFreshEntity(m)
-      } else {
-        p.server.runCommandSilent('execute in ' + dim + ' run summon minecraft:villager ' + tx + ' ' + ty + ' ' + tz +
-          ' {Tags:["mk_story_npc","mk_npc_' + sl.key + '"],PersistenceRequired:1b,CustomName:\'{"text":"老陶","color":"gold"}\',CustomNameVisible:1b,Profession:"minecraft:farmer",VillagerData:{profession:"minecraft:farmer",type:"minecraft:plains",level:3}}')
-      }
-      made++
-    } catch (err) { p.tell('§c摆 NPC 失败：' + err) }
-  }
-  if (removed > 0) console.info('[MKSTORY] 清掉重复 NPC：' + removed)
-  if (made > 0) mkSay(p, '§7米拉、珍妮、凛站在你面前。老陶在旁边数着什么。')
-  else if (moved > 0) mkSay(p, '§7（他们从营地那头走了过来。）')
-  else if (removed > 0) p.tell('§7（清掉了多余的 ' + removed + ' 个身影。）')
-  return made + moved
+  if (mkNearestNpc(p, 96)) return 0
+  var now = 0
+  try { now = p.server.tickCount } catch (et) { }
+  var last = 0
+  try { last = mkD(p).getLong('mkNpcFixAt') } catch (el) { }
+  if (last > 0 && now - last < 600) return 0
+  try { mkWriteAll(p, 'mkNpcFixAt', 'long', now) } catch (ew) { }
+  p.tell('§7（附近找不到人，把队伍叫过来了。）')
+  return mkSpawnNpcs(p)
 }
 
 function mkNearestNpc(p, r) {
@@ -1482,6 +1463,8 @@ PlayerEvents.loggedIn(function (event) {
     try { p = event.player } catch (e1) { }
     if (!p) { try { p = event.getPlayer() } catch (e2) { } }
     if (!p) return
+    // 每次进世界先清掉所有剧情 NPC，再按当前位置重摆一套（保证永远只有一套）
+    try { mkSpawnNpcs(p) } catch (en) { console.error('[MKSTORY] login npc: ' + en) }
     if (!mkCoopJoin(p)) mkAutoStart(p)
   } catch (err) { console.error('[MKSTORY] login: ' + err) }
 })
