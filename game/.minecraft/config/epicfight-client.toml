@@ -1,3 +1,4 @@
+# mc-anime: 配置文件保持无 BOM（Forge TOML 解析器不接受 BOM）
 #Login information for epic fight patron server. Do not change these values manually
 access_token = ""
 refresh_token = ""

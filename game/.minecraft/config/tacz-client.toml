@@ -1,4 +1,4 @@
-
+# mc-anime: 配置文件保持无 BOM（Forge TOML 解析器不接受 BOM）
 [key]
 	#True if you want to hold the right mouse button to aim
 	HoldToAim = false
