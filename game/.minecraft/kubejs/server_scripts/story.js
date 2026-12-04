@@ -426,6 +426,19 @@ function mkGiveBook(p) {
 }
 
 // 划名字：给力量，记进账本
+// 簿子处理完 → 过几秒自动开演葬礼（不用再走回去找人）
+function mkAutoFuneral(p) {
+  mkLater(p.server, 100, function () {
+    try {
+      var st = mkCurStep(p)
+      if (!st || st.type !== 'talk' || st.node !== 'ch2_funeral') return
+      mkWriteAll(p, 'mkTalkKey', 'str', String(mkStage(p)) + '_' + String(mkStep(p)))
+      mkSay(p, '§7（你回到营地的时候，那儿已经围了一圈人。）')
+      mkShowNode(p, 'ch2_funeral')
+    } catch (err) { console.error('[MKSTORY] funeral: ' + err) }
+  })
+}
+
 function mkLedger(p, name) {
   var step = mkCurStep(p)
   if (!step || step.type !== 'ledger') { p.tell('§c现在还没有名字簿可以划。'); return }
@@ -435,6 +448,7 @@ function mkLedger(p, name) {
     mkSay(p, '§7§o有些债，不签也是要还的。')
     mkSetStep(p, 2)
     mkHud(p)
+    mkAutoFuneral(p)
     return
   }
   mkAddNum(p, 'sacrificed', 1)
@@ -447,6 +461,7 @@ function mkLedger(p, name) {
   mkSay(p, '§7你写下「' + name + '」，然后有一瞬间想不起自己写的是谁。')
   mkSetStep(p, 2)
   mkHud(p)
+  mkAutoFuneral(p)
 }
 
 // ---------------- 键盘交互（没有鼠标也能玩） ----------------
@@ -863,6 +878,93 @@ function mkEnding(p, key) {
 }
 
 // ---------------- 目标判定 ----------------
+// ---------------- 指路（找不到人 / 找不到灯的时候用） ----------------
+function mkDir(p, x, z) {
+  var dx = x - p.x
+  var dz = z - p.z
+  if (Math.abs(dx) < 1 && Math.abs(dz) < 1) return '脚下'
+  var ns = dz < -1 ? '北' : (dz > 1 ? '南' : '')
+  var ew = dx < -1 ? '西' : (dx > 1 ? '东' : '')
+  if (ns && ew) {
+    if (Math.abs(dz) > Math.abs(dx) * 2.2) ew = ''
+    else if (Math.abs(dx) > Math.abs(dz) * 2.2) ns = ''
+  }
+  return ns + ew
+}
+
+function mkRangeTo(p, x, y, z) {
+  var dx = x - p.x, dy = y - p.y, dz = z - p.z
+  return Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz))
+}
+
+function mkNearestUnlitLamp(p) {
+  var best = null
+  for (var i = 0; i < 4; i++) {
+    var pos = null
+    try { pos = mkGetPos(p, 'lamp' + i) } catch (e) { }
+    if (!pos) continue
+    var lit = false
+    try { lit = String(p.level.getBlock(pos.x, pos.y, pos.z).id) === 'minecraft:sea_lantern' } catch (e2) { }
+    if (lit) continue
+    var r = mkRangeTo(p, pos.x, pos.y, pos.z)
+    if (!best || r < best.r) best = { x: pos.x, y: pos.y, z: pos.z, r: r }
+  }
+  return best
+}
+
+function mkNearestEndingPos(p) {
+  var keys = ['a', 'b', 'c', 'd']
+  var best = null
+  for (var i = 0; i < keys.length; i++) {
+    var pos = null
+    try { pos = mkGetPos(p, 'end' + keys[i]) } catch (e) { }
+    if (!pos) continue
+    var r = mkRangeTo(p, pos.x, pos.y, pos.z)
+    if (!best || r < best.r) best = { x: pos.x, y: pos.y, z: pos.z, r: r }
+  }
+  return best
+}
+
+function mkTargetHint(p, s) {
+  if (!s) return ''
+  try {
+    if (s.type === 'talk') {
+      var npc = mkNearestNpc(p, 96)
+      if (!npc) return '§7' + '（没找到人——等两秒，会有人过来）'
+      var nm = '有人'
+      try { nm = String(npc.getName().getString()) } catch (e) { }
+      return '§7' + '（' + nm + ' 在 ' + mkRangeTo(p, npc.x, npc.y, npc.z) + ' 格 · ' + mkDir(p, npc.x, npc.z) + '）'
+    }
+    if (s.type === 'light') {
+      var lamp = mkNearestUnlitLamp(p)
+      if (!lamp) return '§7' + '（四盏都亮了）'
+      return '§7' + '（没亮的灯还差 ' + (s.n - mkNum(p, 'lamps')) + ' 盏 · 最近一盏 ' + lamp.r + ' 格 · ' + mkDir(p, lamp.x, lamp.z) + '）'
+    }
+    if (s.type === 'ledger') return '§7' + '（主手拿名字簿：右键＝合上；潜行+右键＝划名）'
+    if (s.type === 'ending') {
+      var end = mkNearestEndingPos(p)
+      if (!end) return '§7'
+      return '§7' + '（最近的碑 ' + end.r + ' 格 · ' + mkDir(p, end.x, end.z) + '§7' + '，站过去按 ; ）'
+    }
+    if (s.type === 'boss') return '§7' + '（她在钟楼那边，20 格内会自动找上你）'
+  } catch (err) { }
+  return ''
+}
+
+// 对话/结局步骤：给 NPC 打发光 + 头顶粒子，丢了就补摆
+function mkPointAt(p) {
+  var s = mkCurStep(p)
+  if (!s) return
+  if (s.type !== 'talk' && s.type !== 'ledger') return
+  var dim = String(p.level.dimension)
+  try { p.server.runCommandSilent('execute in ' + dim + ' run effect give @e[tag=mk_story_npc,limit=12] minecraft:glowing 4 0 true') } catch (e) { }
+  try { p.server.runCommandSilent('execute in ' + dim + ' run particle minecraft:end_rod @e[tag=mk_story_npc,limit=12] ~ ~2.3 ~ 0.15 0.15 0.15 0.01 3 normal') } catch (e2) { }
+  if (s.type === 'talk' && !mkNearestNpc(p, 96) && !mkFlag(p, 'npcRespawn')) {
+    mkSetFlag(p, 'npcRespawn')
+    try { mkSpawnNpcs(p) } catch (e3) { }
+  }
+}
+
 function mkHud(p) {
   var c = mkChapter(p)
   if (!c) return
@@ -871,7 +973,9 @@ function mkHud(p) {
   var prog = ''
   if (s.type === 'kill') prog = ' §7' + Math.min(mkNum(p, 'kills_' + s.tag), s.n) + '/' + s.n
   else if (s.type === 'light') prog = ' §7' + Math.min(mkNum(p, 'lamps'), s.n) + '/' + s.n
-  p.server.runCommandSilent('title ' + p.username + ' actionbar {"text":' + JSON.stringify('§e▸ ' + s.text + prog) + ',"color":"yellow"}')
+  var hint = ''
+  try { hint = mkTargetHint(p, s) } catch (eHint) { }
+  p.server.runCommandSilent('title ' + p.username + ' actionbar {"text":' + JSON.stringify('§e▸ ' + s.text + prog + hint) + ',"color":"yellow"}')
 }
 
 function mkCheckObjective(p) {
@@ -930,7 +1034,24 @@ ServerEvents.commandRegistry(function (event) {
     else mkSay(p, '§7现在没有人想说话。')
   })
   simple('mkwhere', function (p) {
-    p.tell('§7你脚下就是现场。这一幕不需要赶路——东西会来找你。')
+    var c = mkChapter(p)
+    if (!c) { p.tell('§7四幕都结束了。去四块碑前按 ; 选结局。'); return }
+    var s = c.steps[mkStep(p)]
+    if (!s) { p.tell('§7这一幕正在收尾，等一会儿。'); return }
+    p.tell('§6' + c.name + ' §8· 你现在要做的是：')
+    p.tell('§f§e' + s.text)
+    var hint = mkTargetHint(p, s)
+    if (hint) p.tell(hint)
+    if (s.type === 'talk') {
+      var n = mkNearestNpc(p, 128)
+      if (n) p.tell('§7坐标：X ' + Math.floor(n.x) + ' Y ' + Math.floor(n.y) + ' Z ' + Math.floor(n.z))
+    } else if (s.type === 'light') {
+      var lamp = mkNearestUnlitLamp(p)
+      if (lamp) p.tell('§7最近没亮的灯：X ' + lamp.x + ' Y ' + lamp.y + ' Z ' + lamp.z)
+    } else if (s.type === 'ending') {
+      var en = mkNearestEndingPos(p)
+      if (en) p.tell('§7最近的碑：X ' + en.x + ' Y ' + en.y + ' Z ' + en.z + '§7（走过去按 ; ）')
+    }
   })
   // 划名字：划掉离你最近的村民（不用命令参数，避免解析风险）
   simple('mkledger', function (p) {
@@ -1285,6 +1406,7 @@ ServerEvents.tick(function (event) {
     var p = players[i]
     try { mkHud(p) } catch (e) { }
     try { mkAutoTalk(p) } catch (e2) { }
+    try { mkPointAt(p) } catch (e4) { }
     try {
       var st = mkCurStep(p)
       if (st && (st.type === 'boss' || st.type === 'ending')) {

@@ -1,0 +1,163 @@
+NODES 196-319
+ 196| var MK_NODES = {}
+ 197| 
+ 198| MK_NODES['ch1_taotao'] = {
+ 199|   lines: [
+ 200|     '§7老陶站在灯塔门口，手里攥着一本湿了的簿子。',
+ 201|     '§e老陶：§f「灯别点。」',
+ 202|     '§e你：§f「不点灯，潮水会进村。」',
+ 203|     '§e老陶：§f「潮水进来只淹死人。灯亮起来，会淹§l名字§r§f。」',
+ 204|     '§e你：§f「名字有什么好淹的。」',
+ 205|     '§e老陶：§f（沉默三秒）「……是啊。名字有什么好淹的。」'
+ 206|   ],
+ 207|   options: [
+ 208|     { text: '「你在怕什么？」', next: 'ch1_taotao_2' },
+ 209|     { text: '（不再问，去点灯）', act: 'startLight' }
+ 210|   ]
+ 211| }
+ 212| MK_NODES['ch1_taotao_2'] = {
+ 213|   lines: [
+ 214|     '§e老陶：§f「我怕你点完，会有人不记得自己姓什么。」',
+ 215|     '§e老陶：§f「也怕……你不记得自己做过什么。」',
+ 216|     '§7他把簿子往身后藏了藏，让开了路。'
+ 217|   ],
+ 218|   options: [{ text: '（去点灯）', act: 'startLight' }]
+ 219| }
+ 220| MK_NODES['ch1_end'] = {
+ 221|   lines: [
+ 222|     '§7萤蹲在门口剥栗子，剥到手。',
+ 223|     '§e萤：§f「点完了？」',
+ 224|     '§e你：§f「点完了。四个人不见了。」',
+ 225|     '§e萤：§f「哪四个人？」',
+ 226|     '§7你张嘴，发现自己也说不出他们的名字。',
+ 227|     '§e萤：§f（把剥好的栗子塞给你）「吃吧。别想了。」'
+ 228|   ],
+ 229|   options: [{ text: '（收下栗子）', act: 'finishChapter' }]
+ 230| }
+ 231| MK_NODES['ch2_book'] = {
+ 232|   lines: [
+ 233|     '§7老陶躺在床上，把簿子推给你。',
+ 234|     '§e老陶：§f「别翻到最后。」',
+ 235|     '§7前面是四次潮的账。每页写着「核销 X 人」。',
+ 236|     '§7最后一页是空的——那是留给你签的。',
+ 237|     '§e老陶：§f「我签过。第一次潮，我拿全村的名字换村子不被吞。」',
+ 238|     '§e老陶：§f「他们现在还活着，只是谁也不记得谁。」',
+ 239|     '§e老陶：§f「你不知道你爹是谁，是因为你爹的名字被我划了。」',
+ 240|     '§e老陶：§f「你恨我吧。」'
+ 241|   ],
+ 242|   options: [
+ 243|     { text: '「我不恨你。」', act: 'hateNo' },
+ 244|     { text: '「我恨你。」', act: 'hateYes' }
+ 245|   ]
+ 246| }
+ 247| MK_NODES['ch2_book_no'] = {
+ 248|   lines: ['§e老陶：§f（笑了一下）「那你会比我签得更快。」'],
+ 249|   options: [{ text: '（收下簿子）', act: 'getBook' }]
+ 250| }
+ 251| MK_NODES['ch2_book_yes'] = {
+ 252|   lines: ['§e老陶：§f「好。」', '§e老陶：§f「恨能记住人。」'],
+ 253|   options: [{ text: '（收下簿子）', act: 'getBook' }]
+ 254| }
+ 255| MK_NODES['ch2_funeral'] = {
+ 256|   lines: [
+ 257|     '§7老陶死在一个很普通的下午。',
+ 258|     '§7葬礼上村民哭得很大声，§l但没有一个人说出他的名字§r§7。',
+ 259|     '§7因为他自己的名字，也在簿子里。',
+ 260|     '§e萤：§f「你哭什么？」',
+ 261|     '§e你：§f「我不知道。我连他叫什么都不知道。」'
+ 262|   ],
+ 263|   options: [{ text: '（把簿子合上）', act: 'finishChapter' }]
+ 264| }
+ 265| MK_NODES['ch3_graves'] = {
+ 266|   lines: [
+ 267|     '§7旧花园里三座坟。',
+ 268|     '§7第一座刻着「米拉」，第二座刻着「萤」，第三座没有字。',
+ 269|     '§e萤：§f「我记不清你的脸，但我记得你剥栗子会剥到手。」',
+ 270|     '§e萤：§f「你每次忘我一次，我就小一岁。」',
+ 271|     '§e萤：§f（抬头）「你看，我现在几岁？」'
+ 272|   ],
+ 273|   options: [{ text: '（伸手摸她的头）', act: 'afterGraves' }]
+ 274| }
+ 275| MK_NODES['ch3_mira'] = {
+ 276|   lines: [
+ 277|     '§e米拉：§f「你以为灯是你点的？」',
+ 278|     '§e米拉：§f「是我把火柴塞进你手里的。」',
+ 279|     '§e米拉：§f「因为我不忍心再让你自己选一次。」'
+ 280|   ],
+ 281|   options: [{ text: '「你是谁？」', next: 'ch3_mira_2' }]
+ 282| }
+ 283| MK_NODES['ch3_mira_2'] = {
+ 284|   lines: [
+ 285|     '§e米拉：§f「我是上一个你。」',
+ 286|     '§e米拉：§f「我销毁过第二代女仆——她记得太多。」',
+ 287|     '§e米拉：§f「你也会销毁我，只是还没到时候。」'
+ 288|   ],
+ 289|   options: [{ text: '（沉默）', act: 'afterMira' }]
+ 290| }
+ 291| MK_NODES['ch3_rin'] = {
+ 292|   lines: [
+ 293|     '§e凛：§f「老师说我学得慢，所以把我从名册上划掉了。」',
+ 294|     '§e凛：§f「她是为了让我不用上战场。」',
+ 295|     '§e凛：§f「……她是为了让我不用上战场，对吧？」',
+ 296|     '§7你知道不是。你什么也没说。'
+ 297|   ],
+ 298|   options: [{ text: '（点头）', act: 'afterRin' }]
+ 299| }
+ 300| MK_NODES['ch4_zhao'] = {
+ 301|   lines: [
+ 302|     '§7钟楼里坐着一个人。他和你长得一模一样。',
+ 303|     '§e昭：§f「你来得比上一次快。上一次你在第三幕哭了三天。」',
+ 304|     '§e昭：§f「我试过救它。第一次，我数了数：救它要吃掉五千个名字。」',
+ 305|     '§e昭：§f「我说，那就吃我的吧。结果它只吃了一口——」',
+ 306|     '§e昭：§f「它要的不是一个人，是§l所有人的名字被自愿交出§r§f。」',
+ 307|     '§e昭：§f「于是我发明了灯。让每个人自己按下去。」',
+ 308|     '§e昭：§f「他们按得可高兴了，因为灯亮的时候，海真的退了。」',
+ 309|     '§e昭：§f「那是我这辈子听过最响的声音，也是最安静的。」',
+ 310|     '§e昭：§f「我不劝你。我只想告诉你代价。」',
+ 311|     '§e昭：§f「钟一响，你的女仆会停机——她们是记忆，记忆不能签名。」'
+ 312|   ],
+ 313|   options: [
+ 314|     { text: '「那就让我签。」', act: 'afterZhao' },
+ 315|     { text: '「我先杀了她。」', act: 'afterZhao2' }
+ 316|   ]
+ 317| }
+ 318| 
+LEDGER 429-455
+ 429| function mkLedger(p, name) {
+ 430|   var step = mkCurStep(p)
+ 431|   if (!step || step.type !== 'ledger') { p.tell('§c现在还没有名字簿可以划。'); return }
+ 432|   if (name === 'none') {
+ 433|     mkSetFlag(p, 'mercy')
+ 434|     mkSay(p, '§7你合上簿子，没有落笔。')
+ 435|     mkSay(p, '§7§o有些债，不签也是要还的。')
+ 436|     mkSetStep(p, 2)
+ 437|     mkHud(p)
+ 438|     return
+ 439|   }
+ 440|   mkAddNum(p, 'sacrificed', 1)
+ 441|   mkSetFlag(p, 'sacrificed_' + name)
+ 442|   mkSay(p, '§5[ 已核销：' + mkNum(p, 'sacrificed') + ' 份 ]')
+ 443|   p.server.runCommandSilent('effect give ' + p.username + ' minecraft:strength 600 2 true')
+ 444|   p.server.runCommandSilent('effect give ' + p.username + ' minecraft:absorption 600 2 true')
+ 445|   mkSound(p, 'minecraft:block.beacon.deactivate', 1, 0.6)
+ 446|   mkParticle(p, 'minecraft:soul', 40, 1.5)
+ 447|   mkSay(p, '§7你写下「' + name + '」，然后有一瞬间想不起自己写的是谁。')
+ 448|   mkSetStep(p, 2)
+ 449|   mkHud(p)
+ 450| }
+ 451| 
+ 452| // ---------------- 键盘交互（没有鼠标也能玩） ----------------
+ 453| // 按 分号 ;：当前该做什么就做什么（走近 NPC 说话 / 点亮最近的灯 / 合上簿子 / 右键碑）
+ 454| // Shift + 分号 ;：潜行版（划名字）
+HUD 866-877
+ 866| function mkHud(p) {
+ 867|   var c = mkChapter(p)
+ 868|   if (!c) return
+ 869|   var s = c.steps[mkStep(p)]
+ 870|   if (!s) return
+ 871|   var prog = ''
+ 872|   if (s.type === 'kill') prog = ' §7' + Math.min(mkNum(p, 'kills_' + s.tag), s.n) + '/' + s.n
+ 873|   else if (s.type === 'light') prog = ' §7' + Math.min(mkNum(p, 'lamps'), s.n) + '/' + s.n
+ 874|   p.server.runCommandSilent('title ' + p.username + ' actionbar {"text":' + JSON.stringify('§e▸ ' + s.text + prog) + ',"color":"yellow"}')
+ 875| }
+ 876| 

@@ -1,0 +1,65 @@
+===== mkwhere =====
+ 929|     if (st && st.type === 'talk') mkShowNode(p, st.node)
+ 930|     else mkSay(p, '§7现在没有人想说话。')
+ 931|   })
+ 932|   simple('mkwhere', function (p) {
+ 933|     p.tell('§7你脚下就是现场。这一幕不需要赶路——东西会来找你。')
+ 934|   })
+ 935|   // 划名字：划掉离你最近的村民（不用命令参数，避免解析风险）
+ 936|   simple('mkledger', function (p) {
+ 937|     var st = mkCurStep(p)
+ 938|     if (!st || st.type !== 'ledger') { p.tell('§c现在还没有名字簿可以划。'); return }
+ 939|     var list = p.level.getEntitiesWithin(p.boundingBox.inflate(32))
+ 940|     var target = null
+ 941|     for (var i = 0; i < list.length; i++) {
+ 942|       try { if (list[i].type === 'minecraft:villager') { target = list[i]; break } } catch (e) { }
+ 943|     }
+ 944|     if (!target) { p.tell('§c附近没有村民。去村子里再试，或者用 §f/mkmercy§c 选择不划。'); return }
+ 945|     var nm = '一个村民'
+ 946|     try { nm = String(target.getCustomName() ? target.getCustomName().getString() : '一个村民') } catch (e2) { }
+ 947|     try { target.setCustomName(MKComp.literal('（ ）')); target.setCustomNameVisible(true) } catch (e3) { }
+===== tick =====
+1273| ServerEvents.tick(function (event) {
+1274|   var server = null
+1275|   try { server = event.server } catch (e1) { }
+1276|   if (!server) { try { server = event.getServer() } catch (e2) { } }
+1277|   if (!server) return
+1278|   mkQueueTick(server)
+1279|   var t = server.tickCount
+1280|   if (t % 20 !== 0) return
+1281|   mkWTickSafe(server)
+1282|   if (t % 40 !== 0) return
+1283|   var players = server.players
+1284|   for (var i = 0; i < players.length; i++) {
+1285|     var p = players[i]
+1286|     try { mkHud(p) } catch (e) { }
+1287|     try { mkAutoTalk(p) } catch (e2) { }
+1288|     try {
+1289|       var st = mkCurStep(p)
+1290|       if (st && (st.type === 'boss' || st.type === 'ending')) {
+1291|         if (st.type === 'boss' && !mkHasWitch(p) && t % 100 === 0) mkTrySpawnWitch(p)
+1292|       }
+1293|     } catch (e3) { }
+1294|   }
+1295| })
+1296| 
+1297| function mkWTickSafe(server) {
+1298|   try { mkWitchTick(server) } catch (err) { }
+===== mkstory =====
+ 909|     }))
+ 910|   }
+ 911| 
+ 912|   simple('mkstory', function (p) { mkStatus(p) })
+ 913|   simple('mkstatus', function (p) { mkStatus(p) })
+ 914|   simple('mknpc', function (p) { mkSpawnNpcs(p) })
+ 915|   simple('mkstart', function (p) { mkStartChapter(p) })
+ 916|   simple('mkreset', function (p) {
+ 917|     var d = mkD(p)
+ 918|     d.putInt('mkStage', 0); d.putInt('mkStep', 0)
+ 919|     d.putInt('mkN_lamps', 0); d.putInt('mkN_sacrificed', 0)
+ 920|     p.tell('§7账本被撕掉了。刻痕还在：' + mkLoops(p) + ' 道。')
+ 921|   })
+ 922|   simple('mkboss', function (p) {
+ 923|     if (!mkFlag(p, 'bond') && mkStage(p) < 3) { p.tell('§c你还没有立下誓约。先走完第三幕。'); return }
+ 924|     mkSpawnWitch(p)
+ 925|   })
