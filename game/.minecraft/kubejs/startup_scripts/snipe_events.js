@@ -35,9 +35,4 @@ if (Platform.isClientEnvironment()) {
   ForgeEvents.onEvent('net.minecraftforge.client.event.InputEvent$Key', event => {
     if (typeof global.mkSquadKey === 'function') global.mkSquadKey(event)
   })
-
-  // ── 剧情键盘交互（client_scripts/story_key_input.js 实现）──
-  ForgeEvents.onEvent('net.minecraftforge.client.event.InputEvent$Key', event => {
-    if (typeof global.mkStoryKey === 'function') global.mkStoryKey(event)
-  })
 }

@@ -654,24 +654,62 @@ function mkPlaceBelfry(p) {
   var old = mkPosOf(p, 'belfry')
   if (old) return old
   var site = mkSiteInit(p)
-  var x = site.x + 48
-  var y = site.y - 1
-  var z = site.z
-  try {
-    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 3) + ' ' + y + ' ' + (z - 3) + ' ' + (x + 3) + ' ' + (y + 13) + ' ' + (z + 3) + ' minecraft:air')
-    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 3) + ' ' + y + ' ' + (z - 3) + ' ' + (x + 3) + ' ' + y + ' ' + (z + 3) + ' minecraft:stone_bricks')
-    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 3) + ' ' + (y + 1) + ' ' + (z - 3) + ' ' + (x + 3) + ' ' + (y + 11) + ' ' + (z + 3) + ' minecraft:stone_bricks hollow')
-    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 2) + ' ' + (y + 1) + ' ' + (z - 2) + ' ' + (x + 2) + ' ' + (y + 11) + ' ' + (z + 2) + ' minecraft:air')
-    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 2) + ' ' + (y + 1) + ' ' + (z - 2) + ' ' + (x + 2) + ' ' + (y + 1) + ' ' + (z + 2) + ' minecraft:polished_andesite')
-    p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + x + ' ' + (y + 8) + ' ' + z + ' minecraft:bell[attachment=floor]')
-    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 3) + ' ' + (y + 12) + ' ' + (z - 3) + ' ' + (x + 3) + ' ' + (y + 12) + ' ' + (z + 3) + ' minecraft:copper_block')
-    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 2) + ' ' + (y + 13) + ' ' + (z - 2) + ' ' + (x + 2) + ' ' + (y + 13) + ' ' + (z + 2) + ' minecraft:copper_block')
-    p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + x + ' ' + (y + 14) + ' ' + z + ' minecraft:lantern')
-    p.server.runCommandSilent('execute in ' + dim + ' run effect give @a[distance=..40] minecraft:blindness 1 0 true')
-  } catch (err) { console.error('[MKSTORY] belfry: ' + err) }
-  mkSetPos(p, 'belfry', x, y + 1, z)
-  mkSay(p, '§7钟楼在村子外侧 ' + mkRangeTo(p, x, y, z) + ' 格 · ' + mkDir(p, x, z) + '。§f右键潮汐罗盘§7 带路。')
-  return { x: x, y: y + 1, z: z }
+  var cx = site.x + 48
+  var cz = site.z
+  var y0 = site.y - 1
+  var srv = p.server
+  function cmd(c) { try { srv.runCommandSilent('execute in ' + dim + ' run ' + c) } catch (e) { } }
+
+  var x1 = cx - 4, x2 = cx + 4, z1 = cz - 4, z2 = cz + 4
+  var wx1 = x1 + 1, wx2 = x2 - 1, wz1 = z1 + 1, wz2 = z2 - 1
+
+  // 清场（含地基一圈）
+  cmd('fill ' + (x1 - 1) + ' ' + y0 + ' ' + (z1 - 1) + ' ' + (x2 + 1) + ' ' + (y0 + 20) + ' ' + (z2 + 1) + ' minecraft:air')
+  // 地基：石砖台 + 深板岩砖心
+  cmd('fill ' + (x1 - 1) + ' ' + y0 + ' ' + (z1 - 1) + ' ' + (x2 + 1) + ' ' + y0 + ' ' + (z2 + 1) + ' minecraft:stone_bricks')
+  cmd('fill ' + x1 + ' ' + y0 + ' ' + z1 + ' ' + x2 + ' ' + y0 + ' ' + z2 + ' minecraft:deepslate_bricks')
+  // 一层墙体 5 格高
+  cmd('fill ' + x1 + ' ' + (y0 + 1) + ' ' + z1 + ' ' + x2 + ' ' + (y0 + 5) + ' ' + z2 + ' minecraft:stone_bricks hollow')
+  cmd('fill ' + wx1 + ' ' + (y0 + 1) + ' ' + wz1 + ' ' + wx2 + ' ' + (y0 + 5) + ' ' + wz2 + ' minecraft:air')
+  // 门：西面朝村子，3 格宽 2 格高
+  cmd('fill ' + x1 + ' ' + (y0 + 1) + ' ' + (cz - 1) + ' ' + x1 + ' ' + (y0 + 2) + ' ' + (cz + 1) + ' minecraft:air')
+  cmd('setblock ' + x1 + ' ' + (y0 + 3) + ' ' + cz + ' minecraft:chiseled_stone_bricks')
+  cmd('setblock ' + (x1 - 1) + ' ' + (y0 + 1) + ' ' + (cz - 1) + ' minecraft:cobblestone_wall')
+  cmd('setblock ' + (x1 - 1) + ' ' + (y0 + 1) + ' ' + (cz + 1) + ' minecraft:cobblestone_wall')
+  cmd('setblock ' + (x1 - 1) + ' ' + (y0 + 4) + ' ' + cz + ' minecraft:lantern[hanging=true]')
+  // 一层窗（四面各一）
+  cmd('fill ' + (cx - 1) + ' ' + (y0 + 3) + ' ' + z1 + ' ' + (cx + 1) + ' ' + (y0 + 3) + ' ' + z1 + ' minecraft:glass_pane')
+  cmd('fill ' + (cx - 1) + ' ' + (y0 + 3) + ' ' + z2 + ' ' + (cx + 1) + ' ' + (y0 + 3) + ' ' + z2 + ' minecraft:glass_pane')
+  cmd('fill ' + x2 + ' ' + (y0 + 3) + ' ' + (cz - 1) + ' ' + x2 + ' ' + (y0 + 3) + ' ' + (cz + 1) + ' minecraft:glass_pane')
+  // 二层地板（留中间通光）
+  cmd('fill ' + x1 + ' ' + (y0 + 6) + ' ' + z1 + ' ' + x2 + ' ' + (y0 + 6) + ' ' + z2 + ' minecraft:stone_bricks')
+  cmd('fill ' + (cx - 1) + ' ' + (y0 + 6) + ' ' + (cz - 1) + ' ' + (cx + 1) + ' ' + (y0 + 6) + ' ' + (cz + 1) + ' minecraft:air')
+  // 二层墙 4 格高，四面开拱窗（看得见钟）
+  cmd('fill ' + x1 + ' ' + (y0 + 7) + ' ' + z1 + ' ' + x2 + ' ' + (y0 + 10) + ' ' + z2 + ' minecraft:stone_bricks hollow')
+  cmd('fill ' + wx1 + ' ' + (y0 + 7) + ' ' + wz1 + ' ' + wx2 + ' ' + (y0 + 10) + ' ' + wz2 + ' minecraft:air')
+  cmd('fill ' + (cx - 1) + ' ' + (y0 + 8) + ' ' + z1 + ' ' + (cx + 1) + ' ' + (y0 + 9) + ' ' + z1 + ' minecraft:air')
+  cmd('fill ' + (cx - 1) + ' ' + (y0 + 8) + ' ' + z2 + ' ' + (cx + 1) + ' ' + (y0 + 9) + ' ' + z2 + ' minecraft:air')
+  cmd('fill ' + x1 + ' ' + (y0 + 8) + ' ' + (cz - 1) + ' ' + x1 + ' ' + (y0 + 9) + ' ' + (cz + 1) + ' minecraft:air')
+  cmd('fill ' + x2 + ' ' + (y0 + 8) + ' ' + (cz - 1) + ' ' + x2 + ' ' + (y0 + 9) + ' ' + (cz + 1) + ' minecraft:air')
+  // 钟
+  cmd('setblock ' + cx + ' ' + (y0 + 11) + ' ' + cz + ' minecraft:dark_oak_planks')
+  cmd('setblock ' + cx + ' ' + (y0 + 10) + ' ' + cz + ' minecraft:bell[attachment=ceiling,facing=north]')
+  // 屋顶：铜块 + 铜台阶
+  cmd('fill ' + x1 + ' ' + (y0 + 11) + ' ' + z1 + ' ' + x2 + ' ' + (y0 + 11) + ' ' + z2 + ' minecraft:oxidized_copper')
+  cmd('fill ' + (x1 + 1) + ' ' + (y0 + 12) + ' ' + (z1 + 1) + ' ' + (x2 - 1) + ' ' + (y0 + 12) + ' ' + (z2 - 1) + ' minecraft:oxidized_copper')
+  cmd('fill ' + (x1 + 2) + ' ' + (y0 + 13) + ' ' + (z1 + 2) + ' ' + (x2 - 2) + ' ' + (y0 + 13) + ' ' + (z2 - 2) + ' minecraft:oxidized_copper')
+  cmd('setblock ' + cx + ' ' + (y0 + 14) + ' ' + cz + ' minecraft:lantern')
+  // 四角灯 + 门前石板路
+  cmd('setblock ' + (x1 - 1) + ' ' + (y0 + 1) + ' ' + (z1 - 1) + ' minecraft:lantern')
+  cmd('setblock ' + (x2 + 1) + ' ' + (y0 + 1) + ' ' + (z1 - 1) + ' minecraft:lantern')
+  cmd('setblock ' + (x1 - 1) + ' ' + (y0 + 1) + ' ' + (z2 + 1) + ' minecraft:lantern')
+  cmd('setblock ' + (x2 + 1) + ' ' + (y0 + 1) + ' ' + (z2 + 1) + ' minecraft:lantern')
+  cmd('fill ' + (site.x + 6) + ' ' + y0 + ' ' + (cz - 1) + ' ' + (x1 - 2) + ' ' + y0 + ' ' + (cz + 1) + ' minecraft:gravel')
+  cmd('fill ' + (site.x + 6) + ' ' + (y0 + 1) + ' ' + cz + ' ' + (x1 - 2) + ' ' + (y0 + 3) + ' ' + cz + ' minecraft:air')
+
+  mkSetPos(p, 'belfry', cx, y0 + 1, cz)
+  mkSay(p, '§7钟楼立起来了：村子外侧 ' + mkRangeTo(p, cx, y0, cz) + ' 格 · ' + mkDir(p, cx, cz) + '，门口挂着灯，钟在里面。')
+  return { x: cx, y: y0 + 1, z: cz }
 }
 
 function mkSpawnWitch(p) {
@@ -1152,6 +1190,12 @@ simple('mkwitchai', function (p) {
   p.tell('§7已强制跑一次 AI；若她仍不动，把上面这行发给我。')
 })
 
+simple('mkbelfry', function (p) {
+  try { mkD(p).putString('mkPos_belfry', '') } catch (e) { }
+  var b = mkPlaceBelfry(p)
+  p.tell('§7钟楼已重建：X ' + b.x + ' Y ' + b.y + ' Z ' + b.z + '（走正门，钟在楼上）')
+})
+
 simple('mknpc', function (p) { mkSpawnNpcs(p) })
   simple('mkstart', function (p) { mkStartChapter(p) })
   simple('mkreset', function (p) {
@@ -1318,6 +1362,9 @@ function mkBuildCamp(p) {
     p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + (cx - 6) + ' ' + (cy + 2) + ' ' + (cz - 6) + ' minecraft:lantern[hanging=true]')
     p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + (cx + 6) + ' ' + (cy + 2) + ' ' + (cz + 6) + ' minecraft:lantern[hanging=true]')
     p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + cx + ' ' + (cy + 1) + ' ' + cz + ' minecraft:campfire')
+    // 门：东墙开 2 格高的门洞
+    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (cx + 5) + ' ' + (cy + 1) + ' ' + (cz - 1) + ' ' + (cx + 5) + ' ' + (cy + 2) + ' ' + (cz + 1) + ' minecraft:air')
+    p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + (cx + 5) + ' ' + (cy + 3) + ' ' + cz + ' minecraft:oak_slab')
   } catch (e) { console.error('[MKSTORY] camp: ' + e) }
   return { x: cx, y: cy + 1, z: cz, d: 64, real: false }
 }
