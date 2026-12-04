@@ -280,19 +280,36 @@
     if (!state.on) return
     var server = event.server
     try {
-      var it = server.getAllLevels().iterator()
-      while (it.hasNext()) {
-        var level = it.next()
-        var now = server.tickCount
-        var pair = collect(level)
-        var bots = pair[0],
-          players = pair[1]
+      // 性能：只处理「有玩家的维度」，且 bot 列表每 20 tick 才重建一次
+      var now = server.tickCount
+      state.scan = (state.scan || 0) + 1
+      var rebuild = (state.scan % 20 === 1) || !state.cache
+      if (rebuild) state.cache = {}
+      var groups = {}
+      var pl = server.players
+      for (var pi = 0; pi < pl.size(); pi++) {
+        var pp = pl.get(pi)
+        if (pp.isSpectator()) continue
+        var dk = String(pp.level.dimension)
+        if (!groups[dk]) groups[dk] = { level: pp.level, players: [] }
+        groups[dk].players.push(pp)
+      }
+      for (var dk2 in groups) {
+        var level = groups[dk2].level
+        var players = groups[dk2].players
+        var bots = state.cache[dk2]
+        if (!bots || rebuild) {
+          var pair0 = collect(level)
+          bots = pair0[0]
+          state.cache[dk2] = bots
+        }
         if (!players.length) continue
         if (bots.length < state.want && now >= state.nextRespawn) {
           state.nextRespawn = now + RESPAWN_TICKS
           spawnBot(level, players[0], bots.length + 1)
-          pair = collect(level)
-          bots = pair[0]
+          var pair1 = collect(level)
+          bots = pair1[0]
+          state.cache[dk2] = bots
         }
         for (var i = 0; i < bots.length; i++) {
           try {

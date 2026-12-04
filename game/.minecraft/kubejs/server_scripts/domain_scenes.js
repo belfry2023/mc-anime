@@ -382,8 +382,10 @@
     return found
   }
   ServerEvents.tick((ev) => {
-    var server = ev.server,
-      now = Number(server.overworld().getTime())
+    var server = ev.server
+    // 性能：没有任何领域场景时直接早退（以前每 tick 重建 key 数组）
+    if (!server.persistentData.contains('mkDomainScenes')) return
+    var now = Number(server.overworld().getTime())
     var data = book(server)
     keys(data).forEach((k) => {
       var sc = data.getCompound(k)

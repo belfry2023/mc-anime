@@ -127,6 +127,14 @@ function mbTick(server) {
   var hammer = mbHammerItem()
   if (!hammer) return
   var players = server.players
+  // 性能：只有玩家手里真的拿着锤子时才干活（以前是空跑：每 tick 扫所有殖民地工单+实体）
+  var holding = false
+  for (var hi = 0; hi < players.size(); hi++) {
+    try {
+      if (String(players.get(hi).mainHandItem.id) === MK_MAID.hammerId) { holding = true; break }
+    } catch (e0) { }
+  }
+  if (!holding) return
   for (var pi = 0; pi < players.size(); pi++) {
     if (placed >= MK_MAID.budget) break
     var player = players.get(pi)

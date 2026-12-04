@@ -59,13 +59,15 @@
         if (!p.level.equals(fox.level) || !ally(owner, p)) return
         var key = String(p.uuid)
         if (!seen[key]) seen[key] = {}
+        var oldSet = previous[key] || {}
         contacts.forEach((e) => {
-          seen[key][String(e.uuid)] = true
-          outline(p, e, true)
+          var eid = String(e.uuid)
+          seen[key][eid] = true
+          if (!oldSet[eid]) outline(p, e, true) // 只在「新看到」时发包
         })
       })
       // Owned companions and scoreboard allies can acquire a contact from the fox.
-      fox.level.getEntitiesWithin(fox.boundingBox.inflate(64)).forEach((m) => {
+      fox.level.getEntitiesWithin(fox.boundingBox.inflate(28)).forEach((m) => {
         if (!(m instanceof j.mob) || !ally(owner, m) || m.getTarget() || !m.isAlive()) return
         if (m instanceof Tame && m.isOrderedToSit()) return
         m.setTarget(targets[0])

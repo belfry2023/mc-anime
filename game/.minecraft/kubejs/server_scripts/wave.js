@@ -671,7 +671,7 @@
       )
       return 1
     }
-    var near = countNear(p, 96)
+    var near = countNear(p, 24)
     var label = WAVE.state === 'countdown' ? '倒计时' : '战斗中'
     p.tell(
       '§c[浪潮] §f第 ' +
@@ -734,7 +734,8 @@
       WAVE.tracked.forEach(function (e) {
         if (e && !e.isRemoved() && e.isAlive()) alive++
       })
-      var near = countNear(p, 96)
+      var near = alive
+      if (alive === 0) near = countNear(p, 24)
       if (alive === 0 && near === 0) {
         clearWave(server, p)
         return
