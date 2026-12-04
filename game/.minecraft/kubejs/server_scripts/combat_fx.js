@@ -31,15 +31,27 @@
   function dot(level, type, pos, count, spread) {
     level.sendParticles(Particles[type], pos[0], pos[1], pos[2], count, spread, spread, spread, 0.02)
   }
-  // 性能：环/线以前是按点逐个发包（一次施法 15~38 个包），现在合成一次大范围发包
-  function ring(level, type, pos, radius, count) {
-    dot(level, type, pos, count, radius * 0.5)
+  // 视觉优先：环/线按点精确发射（形状更漂亮，代价是包多几个）
+  function ring(level, type, pos, radius, count, phase) {
+    for (var n = 0; n < count; n++) {
+      var a = (2 * Math.PI * n) / count + (phase || 0)
+      dot(level, type, [pos[0] + Math.cos(a) * radius, pos[1], pos[2] + Math.sin(a) * radius], 1, 0)
+    }
   }
   function line(level, type, a, b) {
-    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2
-    var len = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-    var steps = Math.max(2, Math.min(22, Math.ceil(len / 1.2)))
-    dot(level, type, [mx, my, mz], steps, Math.max(0.6, len * 0.28))
+    var steps = Math.max(2, Math.min(22, Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 1.2)))
+    for (var i = 0; i <= steps; i++)
+      dot(
+        level,
+        type,
+        [
+          a[0] + ((b[0] - a[0]) * i) / steps,
+          a[1] + ((b[1] - a[1]) * i) / steps,
+          a[2] + ((b[2] - a[2]) * i) / steps
+        ],
+        1,
+        0
+      )
   }
   var SoundEventsCls = null
   var SoundRegistry = null

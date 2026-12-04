@@ -14,8 +14,8 @@ provider = "NULL"
 	#Allowed Values: NONE, CROSSHAIR, HIGHLIGHT, CROSSHAIR_AND_HIGHLIGHT
 	mine_block_guide_option = "CROSSHAIR"
 	enable_target_entity_guide = true
-	blood_effects = false
-	ground_slams = false
+	blood_effects = true
+	ground_slams = true
 	#Range: 0 ~ 30
 	max_hit_projectiles = 30
 	first_person_model = true

@@ -11,25 +11,25 @@
 	#Whether or not apply fadeout effect on the laser beam. Close this may improve laser performance under some shaders.
 	EnableLaserFadeOut = true
 	#Whether or not to render the renew (snowstorm particle) muzzle smoke. Disable this if translucent smoke has issues with shaders.
-	RenderMuzzleSmoke = false
+	RenderMuzzleSmoke = true
 	#Disable third-person rendering of guns stored in the offhand and unselected hotbar slots. Main-hand gun rendering is unaffected.
 	DisableThirdPersonOffhandAndHotbarGunRender = false
 	#How far to display the lod model, 0 means always display
 	#Range: > 0
-	GunLodRenderDistance = 48
+	GunLodRenderDistance = 0
 	#The existence time of bullet hole particles, in tick
 	#Range: > 0
-	BulletHoleParticleLife = 120
+	BulletHoleParticleLife = 400
 	#The threshold for fading out when rendering bullet hole particles
 	#Range: 0.0 ~ 1.0
 	BulletHoleParticleFadeThreshold = 0.98
 	#Whether or not to spawn extra hit particles when bullets leave bullet holes
 	HitParticleEnable = true
 	#Whether or not to spawn display-configured extra hit particles. Disabling this keeps the basic block hit particles.
-	HitExtraParticleEnable = false
+	HitExtraParticleEnable = true
 	#The farthest distance to spawn extra hit particles, 0 means always spawn
 	#Range: > 0
-	HitParticleMaxDistance = 24
+	HitParticleMaxDistance = 64
 	#The crosshair when holding a gun
 	#Allowed Values: EMPTY, DOT_1, CIRCLE_1, CIRCLE_2, CIRCLE_3, CROSS_1, CROSS_2, CROSS_3, CROSS_4, CROSS_5, CROSS_6, LINE_1, LINE_2, LINE_3, SQUARE_1, SQUARE_2, SQUARE_3, SQUARE_4, SQUARE_5, SQUARE_6, TRIDENT_1, TRIDENT_2
 	CrosshairType = "DOT_1"
@@ -47,7 +47,7 @@
 	KillAmountDurationSecond = 3.0
 	#The farthest render distance of the target, including minecarts type
 	#Range: > 0
-	TargetRenderDistance = 64
+	TargetRenderDistance = 128
 	#Whether or not to render first person bullet trail
 	FirstPersonBulletTracerEnable = true
 	#Disable the interact hud text in center of the screen
@@ -75,7 +75,7 @@
 	#Enable scope lens effects configured by each attachment display. Uses the existing scope window and keeps the normal aiming magnification.
 	EnableExperimentalScopeLens = true
 	#Allow thermal imaging for attachments whose display selects a thermal vision mode. Disabling this uses their normal optical lens and skips thermal entity capture. Requires EnableExperimentalScopeLens.
-	EnableScopeThermal = false
+	EnableScopeThermal = true
 
 [resource]
 	#Build heavy TACZ client assets such as models and animation state machines on demand.
