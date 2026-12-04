@@ -119,6 +119,11 @@ function mkCoopJoin(p) {
     for (var b = 0; b < MK_COOP_BOOLS.length; b++) { try { d.putBoolean(MK_COOP_BOOLS[b], s.getBoolean(MK_COOP_BOOLS[b])) } catch (e2) { } }
     for (var c = 0; c < MK_COOP_STRS.length; c++) { try { d.putString(MK_COOP_STRS[c], s.getString(MK_COOP_STRS[c])) } catch (e3) { } }
     try { d.putLong('mkPickUntil', 0) } catch (e4) { }
+    // 中途加入的人：把当前这段对话补播给他（否则只有状态同步、画面一片空白）
+    try {
+      var nd = String(d.getString('mkNode'))
+      if (nd) mkLater(p.server, 60, function () { try { mkShowNodeTo(p, nd) } catch (e9) { } })
+    } catch (e8) { }
     var ch = mkChapter(p)
     mkSay(p, '§7' + '（你接上了同伴的进度：' + (ch ? ch.name : '第四夜之后') + '）')
     mkHud(p)
@@ -163,7 +168,7 @@ var MK_CHAPTERS = [
     brief: '§7钟楼里坐着一个和你一模一样的人。',
     steps: [
       { type: 'talk', node: 'ch4_zhao', text: '听昭把话说完' },
-      { type: 'boss', text: '别让星之魔女走出钟楼（誓约之证会自动把她招来）', gate: { item: 'minecraft:nether_star', n: 1, label: '誓约之证' } },
+      { type: 'boss', text: '打倒星之魔女·陶枝（誓约之证会自动把她招来）', gate: { item: 'minecraft:nether_star', n: 1, label: '誓约之证' } },
       { type: 'ending', text: '走到四块碑前，按 分号 ; 选你站得最近的那一块（右键也行）' }
     ]
   }
@@ -642,10 +647,36 @@ function mkSpawnNightmares(p) {
 // ---------------- 星之魔女 ----------------
 var MK_WITCH = { phase: 0, nameTimer: 0 }
 
+
+// 在 Boss 战现场旁边真的立一座钟楼（带一口钟），让“钟楼”这个说法成立
+function mkPlaceBelfry(p) {
+  var dim = String(p.level.dimension)
+  var x = Math.floor(p.x) + 9
+  var y = Math.floor(p.y)
+  var z = Math.floor(p.z) + 9
+  try {
+    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 3) + ' ' + y + ' ' + (z - 3) + ' ' + (x + 3) + ' ' + (y + 13) + ' ' + (z + 3) + ' minecraft:air')
+    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 3) + ' ' + y + ' ' + (z - 3) + ' ' + (x + 3) + ' ' + y + ' ' + (z + 3) + ' minecraft:stone_bricks')
+    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 3) + ' ' + (y + 1) + ' ' + (z - 3) + ' ' + (x + 3) + ' ' + (y + 11) + ' ' + (z + 3) + ' minecraft:stone_bricks hollow')
+    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 2) + ' ' + (y + 1) + ' ' + (z - 2) + ' ' + (x + 2) + ' ' + (y + 11) + ' ' + (z + 2) + ' minecraft:air')
+    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 2) + ' ' + (y + 1) + ' ' + (z - 2) + ' ' + (x + 2) + ' ' + (y + 1) + ' ' + (z + 2) + ' minecraft:polished_andesite')
+    p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + x + ' ' + (y + 8) + ' ' + z + ' minecraft:bell[attachment=floor]')
+    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 3) + ' ' + (y + 12) + ' ' + (z - 3) + ' ' + (x + 3) + ' ' + (y + 12) + ' ' + (z + 3) + ' minecraft:copper_block')
+    p.server.runCommandSilent('execute in ' + dim + ' run fill ' + (x - 2) + ' ' + (y + 13) + ' ' + (z - 2) + ' ' + (x + 2) + ' ' + (y + 13) + ' ' + (z + 2) + ' minecraft:copper_block')
+    p.server.runCommandSilent('execute in ' + dim + ' run setblock ' + x + ' ' + (y + 14) + ' ' + z + ' minecraft:lantern')
+    p.server.runCommandSilent('execute in ' + dim + ' run effect give @a[distance=..40] minecraft:blindness 1 0 true')
+  } catch (err) { console.error('[MKSTORY] belfry: ' + err) }
+  return { x: x, y: y, z: z }
+}
+
 function mkSpawnWitch(p) {
   if (mkHasWitch(p)) return
   var level = p.level
-  var bx = Math.floor(p.x) + 10, by = Math.floor(p.y) + 1, bz = Math.floor(p.z)
+  var bell = null
+  try { bell = mkPlaceBelfry(p) } catch (eb) { }
+  var bx = bell ? bell.x : (Math.floor(p.x) + 10)
+  var by = bell ? (bell.y + 1) : (Math.floor(p.y) + 1)
+  var bz = bell ? bell.z : Math.floor(p.z)
   try {
     var e = level.createEntity('touhou_little_maid:maid')
     e.setPos(bx, by, bz)
@@ -946,7 +977,7 @@ function mkTargetHint(p, s) {
       if (!end) return '§7'
       return '§7' + '（最近的碑 ' + end.r + ' 格 · ' + mkDir(p, end.x, end.z) + '§7' + '，站过去按 ; ）'
     }
-    if (s.type === 'boss') return '§7' + '（她在钟楼那边，20 格内会自动找上你）'
+    if (s.type === 'boss') return '§7' + '（她就在附近，血条在屏幕上方）'
   } catch (err) { }
   return ''
 }
