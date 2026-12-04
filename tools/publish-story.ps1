@@ -23,11 +23,11 @@ Write-Host '      OK'
 Write-Host '[3/7] git 提交'
 $ErrorActionPreference = 'Continue'
 cmd /c 'git add -A' | Out-Null
-cmd /c 'git commit -m "feat(story): 《潮汐协议》四幕主线（点灯核销/名字簿/女仆的账/昭）+ 星之魔女三阶段 Boss + 四结局"' 2>&1 | Select-Object -Last 2
+cmd /c 'git commit -m "feat(story): 剧情全程无指令交互（自动开场/走近自动对话/右键点灯/簿子右键/自动刷 Boss/右键碑选结局）"' 2>&1 | Select-Object -Last 2
 $ErrorActionPreference = 'Stop'
 
 Write-Host '[4/7] 生成并上传补丁（GitHub）'
-$notes = '主线剧情《潮汐协议》重做：四幕任务链（点灯即核销名字、名字簿、女仆的账、昭的独白）、可点击对话与分支、章节氛围演出、星之魔女三阶段 Boss、四个结局。/mkstory 查看进度，/mknpc 召唤 NPC，/mkstart 开始，/mkreset 重来。'
+$notes = '剧情改成全程不用打指令：进世界自动开场、走近 NPC 自动对话、右键点亮灯、拿名字簿右键合上或潜行右键划名、章节自动推进、星之魔女自动出现、杀完后右键四块碑选结局。'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\make-update.ps1 -Notes $notes -Upload 2>&1 | Select-Object -Last 12
 
 $mf = Join-Path $root 'dist\update\mc-anime-update.json'
