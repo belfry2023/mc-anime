@@ -57,7 +57,19 @@
         tg.contains('mk_role_magic')
       )
     } catch (errR1) {}
+    // safety net: any maid owned by a player is treated as a squad maid
+    try {
+      var ow = e.getOwner()
+      if (ow && ow.isPlayer && ow.isPlayer()) return true
+    } catch (errR2) {}
     return false
+  }
+  function MAIDNAME(e) {
+    try {
+      var n = names[s.roleOf(e)]
+      if (n) return n
+    } catch (errName) {}
+    return '\u5973\u4ec6'
   }
   // legacy maids created before mkRole existed: rebuild role from the roster
   function repairRoles(p) {
@@ -82,6 +94,29 @@
         } catch (errRep) {}
       })
     } catch (errRepair) {}
+    // second pass: owned maids near the player that are missing mkRole
+    try {
+      var MODEL_ROLE = {
+        'geckolib:winefox_saint': 'saint',
+        'geckolib:sta': 'star',
+        'geckolib:zhiban_new_year': 'fox',
+        'geckolib:winefox_magical': 'magic'
+      }
+      j.area(p, p.x, p.y, p.z, 64).forEach(function (e) {
+        try {
+          if (String(e.type) !== maidId) return
+          if (String(e.persistentData.getString('mkRole')) !== '') return
+          var uu = String(e.getOwnerUUID())
+          if (uu !== String(p.uuid)) return
+          var model = String(e.getModelId ? e.getModelId() : '')
+          var role = MODEL_ROLE[model]
+          if (!role) return
+          e.persistentData.putString('mkRole', role)
+          e.addTag('mk_role_' + role)
+          fixed++
+        } catch (errScanOne) {}
+      })
+    } catch (errScan) {}
     return fixed
   }
 
@@ -401,7 +436,7 @@
     d.putInt('mkRevive', 0)
     d.putLong('mkDownEnd', 0)
     fx.play(m, 'phase', null, p)
-    if (p) p.tell('§a' + names[s.roleOf(m)] + ' 重新站起来了。')
+    if (p) p.tell('§a' + MAIDNAME(m) + ' 重新站起来了。')
   }
   var MobEffects = Java.loadClass('net.minecraft.world.effect.MobEffects')
   var MobEffectInstance = Java.loadClass('net.minecraft.world.effect.MobEffectInstance')
@@ -432,7 +467,7 @@
     } catch (errEff) {}
     var p = e.getOwner()
     fx.play(e, 'ward', null, p)
-    if (p) p.tell('\u00a7c' + names[s.roleOf(e)] + ' is badly hurt! Hold Shift near her 5s to revive (auto recover in 30s).')
+    if (p) p.tell('\u00a7c' + MAIDNAME(e) + ' is badly hurt! Hold Shift near her 5s to revive (auto recover in 30s).')
     return true
   }
   function death(ev) {

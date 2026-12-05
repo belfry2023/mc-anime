@@ -1,34 +1,82 @@
-# -*- coding: utf-8 -*-
-"""补：玩家附近 32 格内发现带 mk_down 但未登记的旧倒地女仆时，自动补登记。"""
-import io
+import io, sys
 
-p = 'game/.minecraft/kubejs/server_scripts/squad_combo.js'
+BASE = 'game/.minecraft/kubejs/server_scripts/'
+p = BASE + 'squad_combo.js'
 s = io.open(p, encoding='utf-8').read()
 
-old = """    } catch (errSweep) {
-      console.error('[MKSQ] sweep error: ' + errSweep)
-    }"""
-new = """    } catch (errSweep) {
-      console.error('[MKSQ] sweep error: ' + errSweep)
-    }
-    // 兼容旧版本留下的倒地（服务器重启后登记表是空的）：玩家附近 32 格内补登记
-    if (server.tickCount % 40 === 0) {
-      try {
-        server.players.forEach(function (p) {
-          j.area(p, p.x, p.y, p.z, 32).forEach(function (e) {
-            if (String(e.type) !== maidId) return
-            if (!e.tags.contains('mk_down')) return
-            var uid = String(e.uuid)
-            if (DOWNED[uid]) return
-            DOWNED[uid] = e
-            p.tell('\u00a77[\u5c0f\u961f] \u53d1\u73b0\u4e00\u540d\u65e7\u7684\u5012\u5730\u5973\u4ec6\uff0c\u5df2\u63a5\u7ba1\u6551\u63f4\u3002')
-          })
-        })
-      } catch (errAdopt) {}
-    }"""
+def rep(old, new, name, count=1):
+    global s
+    if old not in s:
+        print('MISS:', name)
+        sys.exit(1)
+    s = s.replace(old, new, count)
+    print('ok:', name)
 
-if old not in s:
-    raise SystemExit('MARKER NOT FOUND')
-s = s.replace(old, new, 1)
+# 1) widen isSquadMaid: any player-owned maid counts
+old = """    } catch (errR1) {}
+    return false
+  }"""
+new = """    } catch (errR1) {}
+    // safety net: any maid owned by a player is treated as a squad maid
+    try {
+      var ow = e.getOwner()
+      if (ow && ow.isPlayer && ow.isPlayer()) return true
+    } catch (errR2) {}
+    return false
+  }"""
+rep(old, new, 'isSquadMaid owner fallback')
+
+# 2) repairRoles: roster pass already exists; add model-based scan fallback
+old2 = """        } catch (errRep) {}
+      })
+    } catch (errRepair) {}
+    return fixed
+  }"""
+new2 = """        } catch (errRep) {}
+      })
+    } catch (errRepair) {}
+    // second pass: owned maids near the player that are missing mkRole
+    try {
+      var MODEL_ROLE = {
+        'geckolib:winefox_saint': 'saint',
+        'geckolib:sta': 'star',
+        'geckolib:zhiban_new_year': 'fox',
+        'geckolib:winefox_magical': 'magic'
+      }
+      j.area(p, p.x, p.y, p.z, 64).forEach(function (e) {
+        try {
+          if (String(e.type) !== maidId) return
+          if (String(e.persistentData.getString('mkRole')) !== '') return
+          var uu = String(e.getOwnerUUID())
+          if (uu !== String(p.uuid)) return
+          var model = String(e.getModelId ? e.getModelId() : '')
+          var role = MODEL_ROLE[model]
+          if (!role) return
+          e.persistentData.putString('mkRole', role)
+          e.addTag('mk_role_' + role)
+          fixed++
+        } catch (errScanOne) {}
+      })
+    } catch (errScan) {}
+    return fixed
+  }"""
+rep(old2, new2, 'repairRoles model scan')
+
+# 3) name fallbacks where names[s.roleOf(...)] may be undefined
+s = s.replace("names[s.roleOf(m)] + ' ", "MAIDNAME(m) + ' ")
+s = s.replace("names[s.roleOf(e)] + ' is badly hurt", "MAIDNAME(e) + ' is badly hurt")
+
+# define MAIDNAME next to isSquadMaid
+old3 = """  // legacy maids created before mkRole existed: rebuild role from the roster"""
+new3 = """  function MAIDNAME(e) {
+    try {
+      var n = names[s.roleOf(e)]
+      if (n) return n
+    } catch (errName) {}
+    return '\\u5973\\u4ec6'
+  }
+  // legacy maids created before mkRole existed: rebuild role from the roster"""
+rep(old3, new3, 'MAIDNAME helper')
+
 io.open(p, 'w', encoding='utf-8', newline='\n').write(s)
-print('patched adopt-old-downed')
+print('saved', p)
