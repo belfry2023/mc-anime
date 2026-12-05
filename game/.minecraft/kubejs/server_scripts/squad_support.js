@@ -48,7 +48,7 @@
         .area(fox, fox.x, fox.y, fox.z, 36)
         .filter((e) => fox.hasLineOfSight(e) && (e.x - fox.x) * look.x() + (e.z - fox.z) * look.z() >= -0.1)
       if (!contacts.length) return
-      global.mkQuestMark(owner, 'sight')
+      if (global.mkQuestMark) global.mkQuestMark(owner, 'sight')
       var targets = contacts.slice().sort((a, b) => fox.distanceToEntitySqr(a) - fox.distanceToEntitySqr(b))
       var locked = s.lookup(fox.level, fox.persistentData.getString('mkLock'))
       if (!locked || !j.hostile(fox, locked) || fox.distanceToEntity(locked) > 40) {

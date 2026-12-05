@@ -43,6 +43,47 @@
     })
     return out
   }
+  function isSquadMaid(e) {
+    if (!e || String(e.type) !== maidId) return false
+    try {
+      if (String(e.persistentData.getString('mkRole')) !== '') return true
+    } catch (errR0) {}
+    try {
+      var tg = e.tags
+      return (
+        tg.contains('mk_role_saint') ||
+        tg.contains('mk_role_star') ||
+        tg.contains('mk_role_fox') ||
+        tg.contains('mk_role_magic')
+      )
+    } catch (errR1) {}
+    return false
+  }
+  // legacy maids created before mkRole existed: rebuild role from the roster
+  function repairRoles(p) {
+    if (!p || !p.isPlayer || !p.isPlayer()) return 0
+    var fixed = 0
+    try {
+      var r = s.roster(p)
+      Object.keys(s.roles).forEach(function (key) {
+        var uid = ''
+        try {
+          uid = String(r.getString(key))
+        } catch (errUid) {}
+        if (!uid) return
+        var m = s.lookup(p.level, uid)
+        if (!m || String(m.type) !== maidId) return
+        try {
+          if (String(m.persistentData.getString('mkRole')) !== key) {
+            m.persistentData.putString('mkRole', key)
+            m.addTag('mk_role_' + key)
+            fixed++
+          }
+        } catch (errRep) {}
+      })
+    } catch (errRepair) {}
+    return fixed
+  }
 
   // ===== /mksq 指挥 =====
   // 返回 true 表示「小队 AI 本 tick 不要自己行动」
@@ -396,7 +437,7 @@
   }
   function death(ev) {
     var e = ev.entity
-    if (String(e.type) !== maidId || !s.roleOf(e) || e.tags.contains('mk_down')) return false
+    if (!isSquadMaid(e) || e.tags.contains('mk_down')) return false
     var src = ev.source
     if (src.is(Types.GENERIC_KILL) || src.is(Types.FELL_OUT_OF_WORLD)) return false
     ev.setCanceled(true)
@@ -409,7 +450,7 @@
       return
     }
     var role = s.roleOf(e)
-    if (role) {
+    if (role || isSquadMaid(e)) {
       var pct = e.persistentData.getInt('mkBondPct')
       if (pct > 0) ev.setAmount(ev.amount * (1 - pct / 200))
       // 致命伤直接转倒地：不依赖 LivingDeathEvent 是否被取消（其它模组可能插手）
@@ -563,6 +604,10 @@
             } catch (errAi2) {}
             p.tell('§7[小队] 发现一名旧的倒地女仆，已接管救援。')
           })
+          try {
+            var fixedRoles = repairRoles(p)
+            if (fixedRoles > 0) p.tell('\u00a77[\u5c0f\u961f] \u5df2\u4fee\u6b63 ' + fixedRoles + ' \u540d\u5973\u4ec6\u7684\u767b\u8bb0\u8eab\u4efd')
+          } catch (errRepair2) {}
         })
       } catch (errAdopt) {}
     }
@@ -711,7 +756,7 @@
           var e = raw[i]
           var k = String(e.type)
           hist[k] = (hist[k] || 0) + 1
-          if (k.indexOf('maid') >= 0) maids.push(e)
+          if (k === maidId) maids.push(e)
         }
         var keys = Object.keys(hist).sort(function (a, b) {
           return hist[b] - hist[a]
@@ -743,13 +788,21 @@
               ' down=' +
               (m.tags.contains('mk_down') ? 'YES' : 'no') +
               ' noAi=' +
-              (m.isNoAi() ? 'on' : 'off') +
+              (function () {
+                try {
+                  return m.isNoAi() ? 'on' : 'off'
+                } catch (eAi) {
+                  return '?'
+                }
+              })() +
               ' rescue=' +
               d.getInt('mkRevive') +
               ' left=' +
               Math.max(0, Math.round((d.getLong('mkDownEnd') - clock(m)) / 20)) +
               's owner=' +
-              (own ? String(own.name) : 'null')
+              (own ? String(own.name) : 'null') +
+              ' role=' +
+              String(d.getString('mkRole'))
           )
         }
       } catch (errDiag) {
