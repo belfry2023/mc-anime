@@ -5,7 +5,11 @@
 var MK_GAMERULES = {
   keepInventory: true,   // 死亡不掉落
   doImmediateRespawn: false, // 死亡后直接复活（不弹死亡界面）
-  showDeathMessages: true
+  showDeathMessages: true,
+  // 战争模块需要地形破坏：允许怪物/爆炸破方、不让含火延烧控制失控
+  mobGriefing: true,
+  tntExplodes: true,
+  doFireTick: false
 }
 
 var mkGamerulesApplied = false
