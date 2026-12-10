@@ -168,3 +168,22 @@ tools/oss-keys.local.ps1
 /dist/verify-install/
 /dist/*.log
 /downloads/
+
+# ---------- 运行时缓存（modernfix 结构缓存等，不该进仓库） ----------
+game/.minecraft/modernfix/
+game/.minecraft/backup*/
+game/.minecraft/usercache.json
+game/.minecraft/realms_persistence.json
+game/.minecraft/servers.dat*
+game/.minecraft/options.txt.bak*
+game/.minecraft/launch-args.txt
+game/.minecraft/run-log.txt
+game/.minecraft/run-out.txt
+game/.minecraft/run-err.txt
+game/.minecraft/broadcast_*.txt
+game/.minecraft/update-last-seen.txt
+dist/
+downloads/
+tmp_spelljar/
+*.mca
+*.mcr
