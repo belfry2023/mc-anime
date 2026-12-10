@@ -318,8 +318,7 @@
     }
     if (d.getLong('mkSpiritSwing') > now) return
     d.putLong('mkSpiritSwing', now + (kind === 'wheel' ? 12 : 20))
-    spirit.swing('main_hand')
-    j.hit(spirit, target, spirit.getAttributeValue(A.ATTACK_DAMAGE), 'blade')
+    j.melee(spirit, target, spirit.getAttributeValue(A.ATTACK_DAMAGE), 'blade')
   }
   function dismissSpirit(saint, kind, spirit) {
     var d = saint.persistentData
@@ -433,10 +432,9 @@
         d.putLong('mkSwing', now + (d.getLong('mkHaste') > now ? 2 : 4))
         d.putLong('mkSupplementAt', now)
         d.putString('mkSupplementTarget', String(target.uuid))
-        e.swing('main_hand')
         var bladeDmg = e.getAttributeValue(A.ATTACK_DAMAGE)
         if (global.mkSq && global.mkSq.execute(e, target, bladeDmg)) return
-        j.hit(e, target, bladeDmg, 'blade')
+        j.melee(e, target, bladeDmg, 'blade')
       }
       return
     }

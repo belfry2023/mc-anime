@@ -242,8 +242,7 @@
       base *= 2
     }
     fx.play(m, 'cleave', fx.center(t), p)
-    m.swing('main_hand')
-    j.hit(m, t, base, 'blade')
+    j.melee(m, t, base, 'blade')
     if (p) p.tell('§b大招 · 居合·断潮')
     return true
   }
@@ -330,16 +329,14 @@
       if (!a) return miss(key, p, '36 格内')
       var dmgS = m.getAttributeValue(A.ATTACK_DAMAGE) * 6
       fx.dot(m.level, 'SWEEP_ATTACK', fx.center(a), 5, 0.4)
-      m.swing('main_hand')
-      j.hit(m, a, dmgS, 'ranged')
+      j.melee(m, a, dmgS, 'ranged')
       p.tell('§d圣女 · 解　目标 ' + a.getDisplayName().getString())
       return 1
     }
     if (key === 'star') {
       var b = j.nearest(m, 40, false)
       if (!b) return miss(key, p, '40 格内')
-      m.swing('main_hand')
-      j.hit(m, b, 40, 'ranged')
+      j.melee(m, b, 40, 'ranged')
       j.area(m, b.x, b.y, b.z, 4).forEach(function (e) {
         if (e !== b && j.hostile(m, e)) j.hit(m, e, 15, 'ranged')
       })
@@ -359,8 +356,7 @@
     if (spot) m.teleportTo(spot[0], spot[1], spot[2])
     var base = m.getAttributeValue(A.ATTACK_DAMAGE) * 3
     fx.play(m, 'cleave', fx.center(c), p)
-    m.swing('main_hand')
-    j.hit(m, c, base, 'blade')
+    j.melee(m, c, base, 'blade')
     p.tell('§b魔法女仆 · 居合突　目标 ' + c.getDisplayName().getString())
     return 1
   }
@@ -394,9 +390,8 @@
       return j.hostile(m, e)
     })
     if (!targets.length) return
-    m.swing('main_hand')
     for (var i = 0; i < Math.min(3, targets.length); i++) {
-      j.hit(m, targets[i], m.getAttributeValue(A.ATTACK_DAMAGE), 'ranged')
+      j.melee(m, targets[i], m.getAttributeValue(A.ATTACK_DAMAGE), 'ranged')
       fx.dot(m.level, 'END_ROD', fx.center(targets[i]), 3, 0.2)
     }
   }

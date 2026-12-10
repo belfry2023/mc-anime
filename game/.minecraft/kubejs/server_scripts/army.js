@@ -95,7 +95,15 @@
       m.setItemSlot(Slots.MAINHAND, rifle())
       m.getAvailableInv(false).insertItem(0, Item.of('tacz:ammo', 64, { AmmoId: 'tacz:58x42' }), false)
     } else if (key === 'saint') {
-      m.setItemSlot(Slots.MAINHAND, Item.of('touhou_little_maid_spell:star_shadow_staff'))
+      // 换成 EpicFight 大剑：ef_tlm 会接住 BroadBlade 动作，近战才有挥砍动画
+      m.setItemSlot(
+        Slots.MAINHAND,
+        Item.of('epicfight:netherite_greatsword', {
+          Unbreakable: true,
+          display: { Name: '{"text":"咒具·无量空处","color":"light_purple","italic":false}' },
+          Enchantments: [{ id: 'minecraft:sharpness', lvl: 3 }]
+        })
+      )
     } else {
       m.setItemSlot(
         Slots.MAINHAND,

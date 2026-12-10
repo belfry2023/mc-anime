@@ -385,6 +385,31 @@ if ((-not $needPatch) -and ($modTasks.Count -eq 0)) {
 # ---------- 展示 ----------
 Write-Host ''
 Write-Host '---------------------------------------------' -ForegroundColor DarkCyan
+function Remove-Obsolete($mf) {
+    if (-not $mf -or -not $mf.deleted) { return 0 }
+    $n = 0
+    foreach ($rel in @($mf.deleted)) {
+        if (-not $rel) { continue }
+        $target = Join-Path $Root ([string]$rel).Replace('/', '\')
+        $hits = @()
+        if ($target -match '[*?]') {
+            $hits = @(Get-ChildItem -Path $target -Force -ErrorAction SilentlyContinue)
+        } elseif (Test-Path -LiteralPath $target) {
+            $hits = @(Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue)
+        }
+        foreach ($h in $hits) {
+            try {
+                Remove-Item -LiteralPath $h.FullName -Force -Recurse -ErrorAction Stop
+                $n++
+                Say ("   已清理旧文件: " + [string]$rel) 'Gray'
+            } catch {
+                Say ("   清理失败: " + $h.FullName) 'DarkYellow'
+            }
+        }
+    }
+    return $n
+}
+
 if ($needPatch) {
     Write-Host ("发现新版本：" + $manifest.build) -ForegroundColor Cyan
     if ($localBuild) { Write-Host ("当前版本：" + $localBuild) }
@@ -463,6 +488,10 @@ if ($needPatch) {
         }
     }
 }
+
+# ---------- 1.5) 清理废弃文件（manifest.deleted，支持 * 通配符）----------
+$removedObsolete = Remove-Obsolete $manifest
+if ($removedObsolete -gt 0) { Say ("已删除废弃文件 " + $removedObsolete + " 个（旧版残留 mod 等）") 'Gray' }
 
 # ---------- 2) 额外内容包（模组包） ----------
 foreach ($mp in $modTasks) {

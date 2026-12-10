@@ -50,13 +50,54 @@ if ($env:MC_NO_UPDATE -ne '1' -and (Test-Path (Join-Path $root 'check-update.ps1
     }
 }
 
-# ---- 启动前清理和小键盘键位冲突的第三方快捷键（改的是游戏没运行时的那份 options.txt）----
+# ---- 统一键位（战斗键优先，面板/设置类移到 Alt+，极少用的直接解除）----
+# 幂等：只有当 options.txt 里的绑定和方案不一致时才改写；改前备份 options.txt.bak
+$KEYMAP = @{
+    'key.saveToolbarActivator' = 'key.keyboard.unknown'
+    'key.loadToolbarActivator' = 'key.keyboard.unknown'
+    'key.epicfight.show_tooltip' = 'key.keyboard.unknown'
+    'key.mekanism.details' = 'key.keyboard.unknown'
+    'key.mekanism.description' = 'key.keyboard.unknown'
+    'key.rimulib.cutscenes' = 'key.keyboard.unknown'
+    'key.rimulib.skill_menu' = 'key.keyboard.unknown'
+    'key.touhou_little_maid.stt_chat.desc' = 'key.keyboard.unknown'
+    'key.maid_weapon.danmaku' = 'key.keyboard.unknown'
+    'key.superbwarfare.mark' = 'key.keyboard.unknown'
+    'key.superbwarfare.loiter_config' = 'key.keyboard.unknown'
+    'key.superbwarfare.disconnect_towing' = 'key.keyboard.unknown'
+    'key.touhou_maid_affection.kiss_carried_maid' = 'key.keyboard.unknown'
+    'key.touhou_maid_affection.kiss_targeted_maid' = 'key.keyboard.unknown'
+    'key.touhou_maid_affection.lap_pillow_angle_lock' = 'key.keyboard.unknown'
+    'key.maidmarriage.pet_head' = 'key.keyboard.unknown'
+    'iris.keybind.shaderPackSelection' = 'key.keyboard.unknown'
+    'key.superbwarfare.config' = 'key.keyboard.o:ALT'
+    'key.millenaire.villages' = 'key.keyboard.v:ALT'
+    'key.millenaire.escorts' = 'key.keyboard.g:ALT'
+    'key.millenaire.info_panel' = 'key.keyboard.m:ALT'
+    'key.superbwarfare.free_camera' = 'key.keyboard.comma:ALT'
+    'key.touhou_little_maid.dismount.desc' = 'key.keyboard.c:ALT'
+    'key.tacz.inspect.desc' = 'key.keyboard.h'
+    'key.tacz.interact.desc' = 'key.keyboard.o'
+    'key.fcp.engine_toggle' = 'key.keyboard.h:ALT'
+    'key.superbwarfare.edit_mode' = 'key.keyboard.d:ALT'
+    'key.tacz.zoom.desc' = 'key.keyboard.n:ALT'
+    'key.mekanism.mode' = 'key.keyboard.semicolon:ALT'
+    'iris.keybind.toggleShaders' = 'key.keyboard.unknown'
+    'key.superbwarfare.active_thermal_imaging' = 'key.keyboard.i:ALT'
+    'key.superbwarfare.release_decoy' = 'key.keyboard.b:ALT'
+    'key.superbwarfare.unload_passengers' = 'key.keyboard.u:ALT'
+    'key.epicysm.settings' = 'key.keyboard.e:ALT'
+    'key.structurize.move_up' = 'key.keyboard.page.up'
+    'key.structurize.move_down' = 'key.keyboard.page.down'
+    'key.epicfight.switch_mode' = 'key.keyboard.f'
+}
 try {
     $opt = Join-Path $mc 'options.txt'
     if (Test-Path $opt) {
         $lines = [System.IO.File]::ReadAllLines($opt, [System.Text.Encoding]::UTF8)
         $out = New-Object System.Collections.Generic.List[string]
         $changed = $false
+        $fixed = 0
         foreach ($l in $lines) {
             if ($l -match '^key_Scene') {
                 $out.Add(($l -replace ':(key\..*)$', ':key.keyboard.unknown')); $changed = $true; continue
@@ -65,18 +106,19 @@ try {
             if ($l -match '^key_key\.sexmod\.customize:key\.keyboard\.keypad\.5$') {
                 $out.Add('key_key.sexmod.customize:key.keyboard.unknown'); $changed = $true; continue
             }
-            if ($l -match '^key_key\.structurize\.move_up:') {
-                $out.Add('key_key.structurize.move_up:key.keyboard.page.up'); $changed = $true; continue
-            }
-            if ($l -match '^key_key\.structurize\.move_down:') {
-                $out.Add('key_key.structurize.move_down:key.keyboard.page.down'); $changed = $true; continue
+            if ($l -match '^key_(.+?):') {
+                $nm = $Matches[1]
+                if ($KEYMAP.ContainsKey($nm)) {
+                    $want = 'key_' + $nm + ':' + $KEYMAP[$nm]
+                    if ($l -ne $want) { $out.Add($want); $changed = $true; $fixed++; continue }
+                }
             }
             $out.Add($l)
         }
         if ($changed) {
             Copy-Item $opt ($opt + '.bak') -Force
             [System.IO.File]::WriteAllLines($opt, $out, (New-Object System.Text.UTF8Encoding($false)))
-            Write-Host '[键位] 已清理：CustomNPCs 场景键 / SexMod 小键盘键 / Structurize 小键盘 +- 移到 PageUp/PageDown。' -ForegroundColor DarkGray
+            Write-Host ('[键位] 已统一 ' + $fixed + ' 项：战斗/移动/载具用裸键，面板与设置类移到 Alt+（详见 键位说明.md）。') -ForegroundColor DarkGray
         }
     }
 } catch {

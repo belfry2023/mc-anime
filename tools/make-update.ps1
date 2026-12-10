@@ -60,6 +60,7 @@ $allowed = @(
     '^launch-game\.ps1$',
     '^check-update\.ps1$',
     '^net-diag\.ps1$',
+    '^tools/统一键位\.ps1$',
     '^[^/]+\.bat$',
     '^README\.md$',
     '^MODS\.md$',

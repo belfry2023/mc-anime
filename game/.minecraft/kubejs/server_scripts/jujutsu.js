@@ -137,6 +137,36 @@
     var holder = m.level.registryAccess().registryOrThrow(Reg.DAMAGE_TYPE).getHolderOrThrow(keys[id])
     return e.attack(new Source(holder, m, m), amount)
   }
+  // 真实近战：近距离先走原版攻击（女仆身上的 EpicFight / ef_tlm 会接住动画、
+  // 击退、附魔、粒子），伤害不足的部分再用脚本伤害补齐；远了就纯脚本结算。
+  function melee(m, e, amount, id) {
+    if (!hostile(m, e)) return false
+    var real = false
+    try {
+      if (m.distanceToEntity(e) <= 3.9) {
+        try {
+          m.attack(e)
+          real = true
+        } catch (errA) {
+          try {
+            m.doHurtTarget(e)
+            real = true
+          } catch (errB) {}
+        }
+      }
+    } catch (errD) {}
+    if (real) {
+      var weapon = 0
+      try {
+        var Attr = Java.loadClass('net.minecraft.world.entity.ai.attributes.Attributes')
+        weapon = m.getAttributeValue(Attr.ATTACK_DAMAGE)
+      } catch (errW) {}
+      var rest = amount - weapon
+      if (rest > 0.5 && e.isAlive()) hit(m, e, rest, id)
+      return true
+    }
+    return hit(m, e, amount, id)
+  }
   function fx(m, id, x, y, z, n, spread) {
     var part = Java.loadClass('net.minecraft.core.particles.ParticleTypes')
     m.level.sendParticles(part[id], x, y, z, n, spread, spread, spread, 0.015)
@@ -532,7 +562,7 @@
       if (e && hostile(m, e) && cuts > 0) {
         fx(m, 'SWEEP_ATTACK', e.x, e.y + 1, e.z, 2, 0.32)
         fx(m, 'DAMAGE_INDICATOR', e.x, e.y + 1, e.z, 4, 0.2)
-        hit(m, e, scaled(m, 28), 'cleave')
+        melee(m, e, scaled(m, 28), 'cleave')
         d.putInt('mkCuts', cuts - 1)
         d.putLong('mkCutAt', now + (phase(m) ? 2 : 4))
       } else d.remove('mkCleave')
@@ -548,6 +578,7 @@
     aim: aim,
     aimPoint: aimPoint,
     hit: hit,
+    melee: melee,
     fx: fx,
     time: time,
     phase: phase,
