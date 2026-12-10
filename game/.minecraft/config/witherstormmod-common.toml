@@ -24,7 +24,7 @@
 	injectAiMobBlacklist = ["witherstormmod:example"]
 	#Specifies if the Wither Storm should automatically be spawned upon world creation.
 	#Default: false
-	autoSpawnWitherStorm = false
+	autoSpawnWitherStorm = true
 	#Specifies the amount of time (in minutes) required for the Wither Storm to automatically spawn, if enabled.
 	#Default: 1
 	#Range: 0 ~ 120
