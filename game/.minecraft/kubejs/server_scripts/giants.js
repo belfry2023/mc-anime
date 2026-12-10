@@ -90,9 +90,10 @@ function announce(server, text, subtitle, color) {
 }
 
 // 在 @p 的视线前方 dist 格召唤（用 execute 的局部坐标算方向，不碰 lookAngle）
-function spawnStorm(server, dist, tell) {
+function spawnStorm(server, dist, tell, phase) {
   var d = dist || 28
-  if (tell) tell('§7[mkstorm] 视线前方 ' + d + ' 格召唤…')
+  var ph = (typeof phase === 'number' && phase >= 0) ? phase : 2
+  if (tell) tell('§7[mkstorm] 视线前方 ' + d + ' 格召唤（体型阶段 ' + ph + '）…')
   startBar(server)
   var r = cmd(
     server,
@@ -109,12 +110,38 @@ function spawnStorm(server, dist, tell) {
     cmd(server, 'bossbar remove ' + BAR)
     return false
   }
+  // 体型：阶段 0 是「初始大小」，用 mod 自己的 phase 指令升到目标阶段
+  if (ph > 0) {
+    var pr = cmd(server, 'execute as ' + SEL_GIANT + ' run witherstormmod phase set @s ' + ph)
+    gLog('phase set ' + ph + ' result=' + pr)
+  }
   STATE.alive = true
   syncBar(server)
   announce(server, '巨影降临', '§7它会把地面一块块吸走', 'dark_purple')
   cmd(server, 'execute at @p run playsound minecraft:entity.wither.spawn master @a ~ ~ ~ 1.0 0.5')
   cmd(server, 'execute at @p run particle minecraft:soul_fire_flame ~ ~8 ~ 26 6 26 0.02 120')
   return true
+}
+
+// 改变场上已有风暴的体型阶段
+function setPhase(ctx, ph) {
+  var p = null
+  try {
+    p = ctx.source.playerOrException
+  } catch (err) {
+    p = null
+  }
+  var server = ctx.source.server
+  var tell = p ? function (m) { p.tell(m) } : null
+  if (!stormCount(server)) {
+    if (tell) tell('§c场上没有凋灵风暴，先 /mkstorm 召唤一个。')
+    return 0
+  }
+  var r = cmd(server, 'execute as ' + SEL_GIANT + ' run witherstormmod phase set @s ' + ph)
+  gLog('setPhase ' + ph + ' result=' + r)
+  if (tell) tell(r ? ('§7体型阶段已设为 §f' + ph + '§7（0 最小 ~ 4 最大）') : '§c设置失败。')
+  syncBar(server)
+  return r ? 1 : 0
 }
 
 ServerEvents.commandRegistry((event) => {
@@ -128,28 +155,49 @@ ServerEvents.commandRegistry((event) => {
     }
   }
 
+  // 召唤公共逻辑：phase 0=初始小体型 1=毁灭者 2=进化毁灭者 3=吞噬者 4=进化吞噬者
+  function doStorm(ctx, phase) {
+    var p = playerOf(ctx)
+    var server = ctx.source.server
+    var tell = p ? function (m) { p.tell(m) } : null
+    if (tell) tell('§7[mkstorm] 收到指令')
+    if (stormCount(server)) {
+      if (tell) tell('§c场上已经有凋灵风暴了，先 /mkstorm stop，或用 /mkstorm phase <0-4> 改体型。')
+      return 0
+    }
+    var ok = spawnStorm(server, 28, tell, phase)
+    if (tell && ok) {
+      var lines = [
+        '§5天空裂了。它不止冲你来。',
+        '§5它吸走的是方块，也是你站的地方。别停在原地。',
+        '§5命令方块的光在它体内滚动，像一颗不肯停的心脏。'
+      ]
+      tell(lines[Math.floor(Math.random() * lines.length)])
+      tell('§7当前体型阶段：§f' + phase + '§7（0 最小 ~ 4 最大）')
+    }
+    return ok ? 1 : 0
+  }
+
+  function phaseCmds(n, label) {
+    return L(label).executes((ctx) => doStorm(ctx, n))
+  }
+
   event.register(
     L('mkstorm')
-      .executes((ctx) => {
-        var p = playerOf(ctx)
-        var server = ctx.source.server
-        var tell = p ? function (m) { p.tell(m) } : null
-        if (tell) tell('§7[mkstorm] 收到指令')
-        if (stormCount(server)) {
-          if (tell) tell('§c场上已经有凋灵风暴了，先 /mkstorm stop。')
-          return 0
-        }
-        var ok = spawnStorm(server, 28, tell)
-        if (tell && ok) {
-          var lines = [
-            '§5天空裂了。它不止冲你来。',
-            '§5它吸走的是方块，也是你站的地方。别停在原地。',
-            '§5命令方块的光在它体内滚动，像一颗不肯停的心脏。'
-          ]
-          tell(lines[Math.floor(Math.random() * lines.length)])
-        }
-        return ok ? 1 : 0
-      })
+      .executes((ctx) => doStorm(ctx, 2))
+      .then(phaseCmds(0, 'small'))
+      .then(phaseCmds(1, 'normal'))
+      .then(phaseCmds(2, 'big'))
+      .then(phaseCmds(3, 'huge'))
+      .then(phaseCmds(4, 'max'))
+      .then(
+        L('phase').then(
+          L('0').executes((ctx) => setPhase(ctx, 0))
+        ).then(L('1').executes((ctx) => setPhase(ctx, 1)))
+          .then(L('2').executes((ctx) => setPhase(ctx, 2)))
+          .then(L('3').executes((ctx) => setPhase(ctx, 3)))
+          .then(L('4').executes((ctx) => setPhase(ctx, 4)))
+      )
       .then(
         L('stop').executes((ctx) => {
           var p = playerOf(ctx)
