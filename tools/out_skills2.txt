@@ -1,0 +1,674 @@
+
+############################################################
+# EPICFIGHT SKILLS
+############################################################
+* adaptive_skin
+  nEN: Adaptive Skin
+  nZH: 
+  dEN: Get a damage resistance against the damage type that you've taken recently by %s%%. The damage resistance stacks up to %d. |  | Resistible damage types: | %s
+  dZH: 
+* adrenaline_fiend
+  nEN: Adrenaline Fiend
+  nZH: 
+  dEN: Starts to regenerate stamina immediately when killing a mob.
+  dZH: 
+* battojutsu
+  nEN: Battojutsu
+  nZH: 拔刀技术
+  dEN: Unleash your blade at blinding speeds! If cast while sprinting, You slash forwards, slicing enemies in your path.
+  dZH: 以令人无法反应的速度拔出你的剑！ 如果在冲刺时施放，你会向前猛砍，斩断路上的敌人。
+* berserker
+  nEN: Berserker
+  nZH: 狂战士
+  dEN: Gain %s%% additional attack damage and %s%% additional attack speed for each 1%% of missing health. |  | Additional attack speed can't exceed over 5.0
+  dZH: Gain %s%% additional attack damage and %s%% additional attack speed for each 1%% of missing health. |  | Additional attack speed can't exceed over 5.0
+* blade_rush
+  nEN: Blade Rush
+  nZH: 刀锋舞者
+  dEN: Slash through your enemy, applying Instability for 5 seconds. Reaching 3 stacks of Instability will execute the target.
+  dZH: 斩杀敌人，施加不稳定状态 5 秒。 达到 3 层不稳定就会处决目标。
+* bonebreaker
+  nEN: Bonebreaker
+  nZH: 
+  dEN: Gain a damage bonus against an enemy you've recently attacked by %s%%. Stacks up to %d and the stack will be reset if you strike another target.
+  dZH: 
+* catharsis
+  nEN: Catharsis
+  nZH: 
+  dEN: Charges your weapon when dodging attacks.
+  dZH: 
+* dancing_edge
+  nEN: Dancing Edge
+  nZH: 边缘之舞
+  dEN: Cut down enemies with a lethal flourish! It strikes 3 times
+  dZH: 用致命的挥舞砍倒敌人！
+* death_harvest
+  nEN: Death Harvest
+  nZH: 死亡收割
+  dEN: Regain weapon charge when killing an enemy with an innate weapon skill.
+  dZH: Regain innate weapon charge when killing an enemy with an innate weapon skill.
+* demolition_leap
+  nEN: Demolition Leap
+  nZH: 毁坏跳跃
+  dEN: Gather energy to launch yourself into a targeted direction, reducing next fall damage by 50%.
+  dZH: 聚集能量将自己发射到目标方向，减少 50% 的摔落伤害。
+* emergency_escape
+  nEN: Emergency Escape
+  nZH: 紧急逃生
+  dEN: Allows a player dodging when being hit or out of stamina. |  | Allows a player canceling attack motions and dodge. (Always activated)
+  dZH: Allows a player dodging when out of stamina. |  | Allows a player canceling attack motions and dodge. (passive)
+* endurance
+  nEN: Endurance
+  nZH: 耐力
+  dEN: Grants stun resistance as an amount of stamina consumed for %s seconds if a player is hit while preparing an attack.
+  dZH: Grants stun resistance as an amount of stamina consumed for %s seconds if a player is hit while preparing an attack.
+* everlasting_allegiance
+  nEN: Everlasting Allegiance
+  nZH: 永远的忠诚
+  dEN: Recall your thrown trident, damaging all enemies in it's path.
+  dZH: 召回你投掷出的三叉戟，对路径上的所有敌人造成伤害。
+* eviscerate
+  nEN: Eviscerate
+  nZH: 剔骨
+  dEN: Tear into the enemy with a savage stab. Successfully hitting an enemy will rip out the dagger, dealing critical damage.
+  dZH: 野蛮地刺击敌人。 成功击中敌人后将扯出匕首，造成致命伤害。
+* forbidden_strength
+  nEN: Forbidden Strength
+  nZH: 禁忌之力
+  dEN: Consumes health instead of stamina when it's insufficient.
+  dZH: Consumes health instead of stamina when it's insufficient.
+* grasping_spire
+  nEN: Grasping Spire
+  nZH: 抓握尖塔
+  dEN: Stab through your enemy to pull them in. Successfully hitting an enemy will perform a second strike, knocking them back based on how many enemies were hit.
+  dZH: 刺入敌人。成功击中敌人后，将进行第二次攻击，根据击中敌人的数量将其击退。
+* guard
+  nEN: Guard
+  nZH: 防守
+  dEN: Right-click to guard against frontal attacks. Continued guarding will consume more stamina.
+  dZH: Right-click to guard against frontal attacks. Continued guarding will consume more stamina.
+* heartpiercer
+  nEN: Heartpiercer
+  nZH: 穿心者
+  dEN: Thrust your spear rapidly 3 times.
+  dZH: 将长矛快速刺出三下。
+* hypervitality
+  nEN: Hyper Vitality
+  nZH: 超强活力
+  dEN: Uses stamina instead of weapon charge when it's not full.
+  dZH: Uses stamina instead of weapon charge when it's not full.
+* impact_guard
+  nEN: Impact Guard
+  nZH: 冲击防御
+  dEN: Reduces stamina consumption and guard penalty on guarding. You can guard against explosions, fire, magic, and projectiles, taking %d%% of the original damage.
+  dZH: Reduces stamina consumption on guarding. Player can now guard against explosions, fire, magic, and projectiles with %d%% efficiency.
+* liechtenauer
+  nEN: Liechtenauer
+  nZH: 扎实剑法
+  dEN: Assume a defensive stance for %s seconds. Player can deflect all attacks from in front while attacking. Killing enemies increases defensive stance duration by %s seconds. You cannot sprint while this effect is active.
+  dZH: Assume a defensive stance for %s seconds. Player can deflect all attacks from in front while attacking. Killing enemies increases defensive stance duration by %s seconds. You cannot sprint while this effect is active.
+* meteor_slam
+  nEN: Meteor Slam
+  nZH: 流星猛击
+  dEN: §oApocalypse descended from the sky.§r |  | Crash into the ground with a powerful slam. Height increases damage done and stamina consumed. Take damage if fall damage exceeds stamina limit.
+  dZH: §oApocalypse descended from the sky.§r |  | Crash into the ground with a powerful slam. Height increases damage done and stamina consumed. Take damage if fall damage exceeds stamina limit.
+* parrying
+  nEN: Parrying
+  nZH: 招架
+  dEN: Allows a player to time guards accordingly to prevent stamina use. Player is able to guard against ranged attacks.
+  dZH: Allows a player to time guards accordingly to prevent stamina use. Player is able to guard against ranged attacks.
+* phantom_ascent
+  nEN: Phantom Ascent
+  nZH: 幻影跳跃
+  dEN: Allows a player to jump %d times more in the air.
+  dZH: Allows a player to jump %d times more in the air.
+* relentless_combo
+  nEN: Relentless Combo
+  nZH: 无情连击
+  dEN: Release a devastating flurry of blows!
+  dZH: 释放毁灭性的连击！
+* revelation
+  nEN: Revelation
+  nZH: 天启
+  dEN: §oEye of Hawk catching the weakpoints of the enemies§r |  | Blocking, Parrying, and Dodging gives stacks of Revelation. Reaching the indicated amount of stacks will allow a player to unleash a stunning counter attack.
+  dZH: §oEye of Hawk catching the weakpoints of the enemies§r |  | Blocking, Parrying, and Dodging gives stacks of Revelation. Reaching the indicated amount of stacks will allow a player to unleash a stunning counter attack.
+* roll
+  nEN: Roll
+  nZH: 翻滚
+  dEN: Roll in the direction a player is moving. Evades all incoming attacks.
+  dZH: Roll in the direction a player is moving. Evades all incoming attacks.
+* rushing_tempo
+  nEN: Rushing Tempo
+  nZH: 急速节奏
+  dEN: Slash an extra strike at the end of each basic attack. This skill can be stacked by %s times.
+  dZH: Slash an extra strike at the end of each basic attack. This skill can be stacked by %s times.
+* sharp_stab
+  nEN: Sharp Stab
+  nZH: 尖锐刺击
+  dEN: Follow up your attacks with a swift and precise stab ignoring the enemy's guard.
+  dZH: 无视敌人的防御，以快速而精确地刺击来追击。
+* stamina_pillager
+  nEN: Stamina Pillager
+  nZH: 耐力掠夺者
+  dEN: Regain %s%% of missing stamina when killing your target.
+  dZH: 杀死目标时恢复 %s%% 消耗的体力。
+* steel_whirlwind
+  nEN: Steel Whirlwind
+  nZH: 钢铁旋风
+  dEN: Cleave forwards and decimate your enemies! This can ability be charged, increasing attack range and speed.
+  dZH: 向前劈砍并消灭敌人！ 这可以蓄力，增加攻击范围和速度。
+* step
+  nEN: Step
+  nZH: 跨步
+  dEN: Slide a short distance in the direction a player is moving. Evades all incoming attacks.
+  dZH: Slide a short distance in the direction a player is moving. Evades all incoming attacks.
+* sweeping_edge
+  nEN: Sweeping Edge
+  nZH: 横扫之刃
+  dEN: Cleave nearby enemies with a powerful slash.
+  dZH: 用强力的斩击劈开附近的敌人。
+* swordmaster
+  nEN: Swordmaster
+  nZH: 剑圣
+  dEN: Gain %s%% additional attack speed.
+  dZH: Gain %s%% additional attack speed.
+* technician
+  nEN: Technician
+  nZH: 技巧大师
+  dEN: Regain stamina when dodging right before an enemy attack hits a player.
+  dZH: Regain stamina when dodging right before an enemy attack hits a player.
+* the_guillotine
+  nEN: The Guillotine
+  nZH: 断头斧
+  dEN: Execute your target with a hefty blow. Executes if the target has less than %s health.
+  dZH: 用重击处决你的目标。 如果目标的生命值低于 %s，则立刻处决该目标。
+* tsunami
+  nEN: Tsunami
+  nZH: 海啸
+  dEN: Draw forth the power of the tides and surge forward! Dash distance increased when raining or underwater.
+  dZH: 汲取潮汐之力，勇往直前！ 下雨或水下时冲刺距离会增加。
+* vengeance
+  nEN: Vengeance
+  nZH: 
+  dEN: Gain a damage bonus against an enemy that recently hurt you by %s%%. You can switch the target after 4 seconds since you don't hit or get hurt by the current target. Killing the target will grant you a %s%% damage increase that gradually decreases for %d seconds.
+  dZH: 
+* wrathful_lighting
+  nEN: Wrathful Lightning
+  nZH: 愤怒闪电
+  dEN: Invoke lightning to smite nearby enemies! Has a chance to change the weather.
+  dZH: 召唤闪电来攻击附近的敌人！ 有概率会改变天气。
+  [extra] skill.epicfight.adaptive_skin = Adaptive Skin / 
+  [extra] skill.epicfight.adrenaline_fiend = Adrenaline Fiend / 
+  [extra] skill.epicfight.battojutsu = Battojutsu / 拔刀技术
+  [extra] skill.epicfight.berserker = Berserker / 狂战士
+  [extra] skill.epicfight.blade_rush = Blade Rush / 刀锋舞者
+  [extra] skill.epicfight.bonebreaker = Bonebreaker / 
+  [extra] skill.epicfight.catharsis = Catharsis / 
+  [extra] skill.epicfight.dancing_edge = Dancing Edge / 边缘之舞
+  [extra] skill.epicfight.death_harvest = Death Harvest / 死亡收割
+  [extra] skill.epicfight.demolition_leap = Demolition Leap / 毁坏跳跃
+  [extra] skill.epicfight.dodge.category = Dodge / Dodge
+  [extra] skill.epicfight.emergency_escape = Emergency Escape / 紧急逃生
+  [extra] skill.epicfight.endurance = Endurance / 耐力
+  [extra] skill.epicfight.everlasting_allegiance = Everlasting Allegiance / 永远的忠诚
+  [extra] skill.epicfight.eviscerate = Eviscerate / 剔骨
+  [extra] skill.epicfight.forbidden_strength = Forbidden Strength / 禁忌之力
+  [extra] skill.epicfight.forbidden_strength.consume.tooltip = Stamina requirement / Stamina requirement
+  [extra] skill.epicfight.grasping_spire = Grasping Spire / 抓握尖塔
+  [extra] skill.epicfight.guard = Guard / 防守
+  [extra] skill.epicfight.guard.category = Guard / Guard
+  [extra] skill.epicfight.guard.consume.tooltip = Impact x guard penalty / Impact x guard penalty
+  [extra] skill.epicfight.heartpiercer = Heartpiercer / 穿心者
+  [extra] skill.epicfight.hypervitality = Hyper Vitality / 超强活力
+  [extra] skill.epicfight.hypervitality.consume.tooltip = 20% of weapon charge / 20% of weapon charge
+  [extra] skill.epicfight.identity.category = Identity / Identity
+  [extra] skill.epicfight.impact_guard = Impact Guard / 冲击防御
+  [extra] skill.epicfight.liechtenauer = Liechtenauer / 扎实剑法
+  [extra] skill.epicfight.meteor_slam = Meteor Slam / 流星猛击
+  [extra] skill.epicfight.meteor_slam.consume.tooltip = Fall damage / Fall damage
+  [extra] skill.epicfight.mover.category = Mobility / Mobility
+  [extra] skill.epicfight.parrying = Parrying / 招架
+  [extra] skill.epicfight.passive.category = Passive / Passive
+  [extra] skill.epicfight.phantom_ascent = Phantom Ascent / 幻影跳跃
+  [extra] skill.epicfight.relentless_combo = Relentless Combo / 无情连击
+  [extra] skill.epicfight.revelation = Revelation / 天启
+  [extra] skill.epicfight.roll = Roll / 翻滚
+  [extra] skill.epicfight.rushing_tempo = Rushing Tempo / 急速节奏
+  [extra] skill.epicfight.sharp_stab = Sharp Stab / 尖锐刺击
+  [extra] skill.epicfight.stamina_pillager = Stamina Pillager / 耐力掠夺者
+  [extra] skill.epicfight.steel_whirlwind = Steel Whirlwind / 钢铁旋风
+  [extra] skill.epicfight.step = Step / 跨步
+  [extra] skill.epicfight.sweeping_edge = Sweeping Edge / 横扫之刃
+  [extra] skill.epicfight.swordmaster = Swordmaster / 剑圣
+  [extra] skill.epicfight.technician = Technician / 技巧大师
+  [extra] skill.epicfight.the_guillotine = The Guillotine / 断头斧
+  [extra] skill.epicfight.tsunami = Tsunami / 海啸
+  [extra] skill.epicfight.vengeance = Vengeance / 
+  [extra] skill.epicfight.wrathful_lighting = Wrathful Lightning / 愤怒闪电
+
+############################################################
+# WEAPONS OF MIRACLES  en_keys=335 zh_keys=0
+############################################################
+* skill.wom.adrenaline
+  EN: Adrenaline
+  ZH: 
+* skill.wom.adrenaline.tooltip
+  EN: While under 20% Health, | gain adrenanline wich will increase your damage by 60% and decrease the damage recieved by 40%
+  ZH: 
+* skill.wom.agony_plunge
+  EN: Sky dive
+  ZH: 
+* skill.wom.agony_plunge.tooltip
+  EN: "Disappear in the sky before diving on your enemies." |  |  Attacking enemies will charge this for up to 3 times. | The Final damage is multiplied by the number of charges
+  ZH: 
+* skill.wom.all_eyes_on_me
+  EN: All Eyes on Me
+  ZH: 
+* skill.wom.all_eyes_on_me.tooltip
+  EN: dealing damage with 8 different attack will trigger "look - at - me". |  |  look - at - me : |   Regenerate your health, stamina and innate power moderably over 4 sec however, performing action during that time will cancel that effect.
+  ZH: 
+* skill.wom.all_eyes_on_you
+  EN: All Eyes on You
+  ZH: 
+* skill.wom.all_eyes_on_you.tooltip
+  EN: Blocking or dodging 4 different attack will trigger "And watch over you". |  |  And watch over you : |   Regenerate your stamina and innate power slowly over 8 sec.
+  ZH: 
+* skill.wom.aqua_maneuvre
+  EN: Aqua maneuver
+  ZH: 
+* skill.wom.aqua_maneuvre.tooltip
+  EN: Improve swiming ability. |  |  Swim faster under water or a little less faster above water. |  |  Release jump button to propel under water or butterfly swim above water. | 
+  ZH: 
+* skill.wom.arrow_tenacity
+  EN: Arrow tenacity
+  ZH: 
+* skill.wom.arrow_tenacity.tooltip
+  EN: Prevent the stun from arrows damage. This skill is permanent, thus you can use another passive on top of it but, you'll only keep the current passive if you die.
+  ZH: 
+* skill.wom.avatar_of_might
+  EN: Avatar of Might
+  ZH: 
+* skill.wom.avatar_of_might.tooltip
+  EN: Holding sneak for 2 sec will release a chockwave that pushes enemy away and grant you with Stun immunity for a short period.
+  ZH: 
+* skill.wom.back_and_forth
+  EN: Back and ... FORTH !
+  ZH: 
+* skill.wom.back_and_forth.tooltip
+  EN: Allow you to blackout your target after reaching a certain distance from it. |  | Attack your target once then move away from it. | Once the distance beetween you and your target is greater than 20,your next dash attack will be a strong stun that blackout your target for 5sec.
+  ZH: 
+* skill.wom.bull_charge
+  EN: Ravanger force
+  ZH: 
+* skill.wom.bull_charge.tooltip
+  EN: Charge forward pushing away any entity that come across your path. |  | You are immune to stun effect during the charge and take 40% less damage
+  ZH: 
+* skill.wom.buster_parade
+  EN: Dread full buster
+  ZH: 
+* skill.wom.buster_parade.tooltip
+  EN: Windup your weapon for 1 to 2s, then, release a powerfull attack that bypass guard and cause blackout if the target was blocking or attacking. |  |  Available Weapon Types : %s
+  ZH: 
+* skill.wom.charybdis
+  EN: Charybdis into Scylla
+  ZH: 
+* skill.wom.charybdis.tooltip
+  EN: Consume Stamina to perform a whirlwind of hit for a total of 8 strikes. Reduce the stamina consumption with sweeping edge. | 
+  ZH: 
+* skill.wom.counter_attack
+  EN: Counter attack
+  ZH: 
+* skill.wom.counter_attack.tooltip
+  EN: Perfect Guard will trigger a counter attack based on weapons attacks. |  | Available Weapon Types : %s
+  ZH: 
+* skill.wom.critical_knowledge
+  EN: Critical knowledge
+  ZH: 
+* skill.wom.critical_knowledge.tooltip
+  EN: Give you %s%% chance to deal %s%% more damage. |  | Critical chance is increased with Fire protection. |  | Critical damage is increased with Blast protection
+  ZH: 
+* skill.wom.damage
+  EN: %s damage
+  ZH: 
+* skill.wom.dancing_blade
+  EN: Dancing blade
+  ZH: 
+* skill.wom.dancing_blade.tooltip
+  EN: "Dance on the sound of death" |  | Gain 80% damage on every 4th successfull attack.
+  ZH: 
+* skill.wom.demonic_ascension
+  EN: Demonic Ascension
+  ZH: 
+* skill.wom.demonic_ascension.tooltip
+  EN: "The scythe takes possession of your body |  and use it to perform terrible things...." |  | Ascenscion : |  on a large area, try to Apply Wither effect |  before applying 50% catharsis* on affected entity. |  | In Demon form: |  Base Duration is equal to 20s x (1 + (Sweeping edge level) / 3). |  Dash attack have twice the chance to apply wither effect but |  will consume more and more health if used multiple times. |  Other attacks will cause 80% Catharsis* on withered entitys if they hit. |  |  *Catharsis: Reap of the wither effect from the target |  dealing the remaining damage depending on the catharsis percentage at once |  and heal you for the remaining of that percentage. |  catharsis also increase the Demon form |  duration depending on their wither state |  (+3s for wither II and +6s for wither III). | 
+  ZH: 
+* skill.wom.dodge_master
+  EN: Dodge master
+  ZH: 
+* skill.wom.dodge_master.tooltip
+  EN: Instinctly dodge a small distance if you would take damage after the cast within a window of 0.30s. Continuesly dodge all attack after the first one within a window of 0.50s and after each succesful dodge. |  | Double stamina consumption on multiple cast.
+  ZH: 
+* skill.wom.dopamine
+  EN: Dopamine
+  ZH: 
+* skill.wom.dopamine.tooltip
+  EN: Convert the damage dealt with a dash attack into stamina. |  |  Afterward, get in cooldown for 4sec.
+  ZH: 
+* skill.wom.ender_blast
+  EN: Ender blast
+  ZH: 
+* skill.wom.ender_blast.tooltip
+  EN: "The zenith of the End world technological power." |  | The blaster loader is composed of 12 chambers. | Kinetic energy is stored in them and transmuted into endpower. | When the trigger is pressed, half of the converted endpower | is condensed into end bullets. | The other half is transfered into a particle accelerator that overcharges | the endpower until it blasts the bullet out with tremendous force and precision. | All of that in just a fraction of a second ... outstanding!
+  ZH: 
+* skill.wom.ender_fusion
+  EN: Ender fusion
+  ZH: 
+* skill.wom.ender_fusion.tooltip
+  EN: "The zenith of the End world technological power." |  | Two blaster loader with 12 chambers each for 24 in Total. | the Kinetic energy stored is shared between both Blasters | and transmuted into endpower for each. | When the trigger is pressed, half of the converted endpower | is condensed into end bullets. | The other half is transfered into a particle accelerator that overcharges | the endpower until it blasts the bullet out with tremendous force and precision. | All of that in just a fraction of a second ... outstanding!
+  ZH: 
+* skill.wom.ender_obscuris
+  EN: Ender obscuris
+  ZH: 
+* skill.wom.ender_obscuris.tooltip
+  EN: Teleport you behind the last hitted target within 30 blocks (in radius from your position). |  | While executing this skill, player become immune from physical attacks.
+  ZH: 
+* skill.wom.ender_step
+  EN: Ender step
+  ZH: 
+* skill.wom.ender_step.tooltip
+  EN: A fast teleportion away from the danger. While executing this skill, player become immune from physical attacks.
+  ZH: 
+* skill.wom.flash_mutilation
+  EN: Flash mutilation
+  ZH: 
+* skill.wom.flash_mutilation.tooltip
+  EN: Teleport yourself around a target before performing a spin attack.
+  ZH: 
+* skill.wom.heart_shield
+  EN: Heart shield
+  ZH: 
+* skill.wom.heart_shield.tooltip
+  EN: Give you 20 shield point that will recover if no action is performed for %ssec at the rate of 1 point every %ssec. |  | Shield recovery rate can be improved with Protection enchantment.
+  ZH: 
+* skill.wom.inner_growth
+  EN: Inner Growth
+  ZH: 
+* skill.wom.inner_growth.tooltip
+  EN: Regenerate 2.0 innate power per second. (+0.1 per Lvl of blast protection) |  |  Currently: %s /s
+  ZH: 
+* skill.wom.latent_retribution
+  EN: Latent retribution
+  ZH: 
+* skill.wom.latent_retribution.tooltip
+  EN: If no action is performed within 4 sec, your next action will trigger "Retribution". |  Retribution : |   For 4 sec, gives stun immunity and increase your attack by 40%.
+  ZH: 
+* skill.wom.lethal_focus
+  EN: Lethal Focus
+  ZH: 
+* skill.wom.lethal_focus.tooltip
+  EN: Each instance of damage will increase your damage by %s%% until it reaches %s%%. |  If no action is performed within 2sec, the damage will decrease rapidly. |  | Damage addup is increased with Fire protection. |  | Damage max is increased with blast protection lvl.
+  ZH: 
+* skill.wom.lunar_eclipse
+  EN: Lunar Eclipse
+  ZH: 
+* skill.wom.lunar_eclipse.tooltip
+  EN: "Moonlight shadowing the night" |  |  Strike foes in front of you |  and makes them glow for 7sec. |  |  In Recto :  |   - Attaking Glowing targets, stack your damage |     and increase their Glowing lvl. |   - Attaking Blind targets, stack your damage |     and remove their Blindness. |  |  In Verso:  |   - Attaking Glowing targets, stack your damage |     and remove their Glowing. |   - Attaking Blind targets, increase their Blindness lvl |  |  Recto Jump attack ( Crescent ) |   Unleash all stacked damage on the target. |   If it kills the target, it bounce to the closest target |   and loose 5% of its damage. |     Glowing increase the bounce range. |     Blindness increase the damage. |  |  Verso Jump attack ( Fullmoon ) |   Unleash 70% of the stacked damage in Aoe. |     Blindness increase the damage.
+  ZH: 
+* skill.wom.lunatic_vivacity
+  EN: Lunatic Vivacity
+  ZH: 
+* skill.wom.lunatic_vivacity.tooltip
+  EN: Cycle between 2 phase while facing a target. |  |  [Lunatic Rush] Decrease your stamina consumption by 85%. |  Not facing target will stop the timer but not grant any stamina reduction. |  |  [Lunatic Linger] Increase your stamina consumption by 85%. |  Facing a target will double the speed of the timer.
+  ZH: 
+* skill.wom.manipulator
+  EN: Manipulator
+  ZH: 
+* skill.wom.manipulator.tooltip
+  EN: Blocking an attack will grant you stamina based on the timming of the block and your missing stamina. |  |  Perfect block = 60% missing stamina  |  |  Regular block = 0~30% missing stamina
+  ZH: 
+* skill.wom.meditation
+  EN: Meditation
+  ZH: 
+* skill.wom.meditation.tooltip
+  EN: Sneak for 2 second without moving to enter in state of meditation. the longer you meditate the longer the buff. | There is 3 stage of meditation each giving different effect: |  |  Stage 1: 40% damage dealing. |  |  Stage 2: 30% attack speed and Movement speed I |  |  Stage 3: 50% damage reduction and Regeneration I
+  ZH: 
+* skill.wom.mindset
+  EN: Mindset
+  ZH: 
+* skill.wom.mindset.tooltip
+  EN: While above 80% Health, | gain mindest which will increase your damage by 30% and decrease the damage recieved by 20%
+  ZH: 
+* skill.wom.natural_sprinter
+  EN: Natural Sprinter
+  ZH: 
+* skill.wom.natural_sprinter.tooltip
+  EN: Improve running ability. |  |  While [HOLDING] your sprint key for 1 sec, |  burst into a faster sprinting motion. |  |  Releasing sprint button will perform a [Burst step]: |  -  Short Boost forward at the cost of stamina. |  |  Jumping while spritting will lunch you further and slightly higher. |  Sneaking while sprinting will allow you to slide into 1 block gap.
+  ZH: 
+* skill.wom.orbital_beam
+  EN: Orbital beam
+  ZH: 
+* skill.wom.orbital_beam.tooltip
+  EN: Call an orbital beam that strike foes in your gaze.
+  ZH: 
+* skill.wom.pain_anticipation
+  EN: Pain anticipation
+  ZH: 
+* skill.wom.pain_anticipation.tooltip
+  EN: If no action is performed within 2 sec, your next action will trigger "Anticipation". |  Anticipation : |   For 2 sec, gives stun immunity and decrease damage recieved by 40%.
+  ZH: 
+* skill.wom.percent_of_target_lost_health
+  EN:  + %s of the target lost health
+  ZH: 
+* skill.wom.perfect_bulwark
+  EN: Perfect bulwark
+  ZH: 
+* skill.wom.perfect_bulwark.tooltip
+  EN: Holding Guard stance will block attacks from all directions at low progressive stamina cost. | Releasing guard after being hit 5 times will send a shockwave that pushes enemys away.  |  | Available Weapon Types : %s
+  ZH: 
+* skill.wom.plunder_perdition
+  EN: Ender Ritual
+  ZH: 
+* skill.wom.plunder_perdition.tooltip
+  EN: "Own the ancient arcane of the endermen." |  |  When triggering this skill, you can choose |  between 4 different type of actions: |   - in neutral and rather close to target, you'll do an [Ender Assault] |     while alternating between left swing and right swing.  |   - While sprinting, you will do an [Ender Assault] and, |     if the attack connect, trigger positive [Ender Snatch]. |   - While rising in the air, you will trigger aerian |     [Ender Assault] and, trigger negative [Ender Snatch]. |   - While sneaking and with 10 stored stack, |     you'll summon Ender Hands under targets around you. |    Then the hands grasps their respective targets, |     Damagind them and inflicting them with mining fatigue and slowness. |  |  [Ender Assault] - Teleport you around your target depending |  on the direction you are look at. |  |  [Ender Snatch] - 
+  ZH: 
+* skill.wom.precise_roll
+  EN: Precise roll
+  ZH: 
+* skill.wom.precise_roll.tooltip
+  EN: Faster, further and cheaper roll. |  |  Perform acrobatic Roll like a true expert.
+  ZH: 
+* skill.wom.proximity_exploiter
+  EN: Proximity Exploiter
+  ZH: 
+* skill.wom.proximity_exploiter.tooltip
+  EN: For each living things within 5 blocks of you, regenerate 3 innate power every 0.5s sec.
+  ZH: 
+* skill.wom.punishment_kick
+  EN: Punishment kick
+  ZH: 
+* skill.wom.punishment_kick.tooltip
+  EN: Kick in front of you with force. Cause strong Stun and can blackout if perform during enemy attack.
+  ZH: 
+* skill.wom.rechargement
+  EN: Rechargement
+  ZH: 
+* skill.wom.rechargement.tooltip
+  EN: "Il n'y a que deux puissances au monde, le sabre et l'esprit : à la longue, le sabre est toujours vaincu par l'esprit." |  |  After attacking performing skill will reload ammunition |  depending on the attack made before it. |  |   - 1 ammo after first attack. |   - 2 ammo after the second attacks. |   - 3 ammo afer the third one. |  |  The last attack of the normal combo will also realod 3 ammo. |  |  To shoot your ammo, you must perform an attack or a reload first. |  You can also shoot right after sprinting or if you are rising in the air (jumping). |  |  Dealing damage with a shot will increase [Heatdrive] depending on the bullet type. |  [Heatdrive] slowly decrease if no shot damage is dealt within 4 sec. |  When fully charged, [Heatdrive] become [Souldrive]: |   during that state, the drive will quickly decrease but, |   every second during that state will reload 1 ammo. |  |  Ammo can be overcharged if rechargement is performed when 6 ammo is allready loaded. |  Overcharged Ammo deal more damage and bypass guards. |  |  Reloading to reach exactly 6 ammo or 6 overcharged ammo will double |  the reload ammount for as long as you keep your reloads to reach exactly 6. | 
+  ZH: 
+* skill.wom.regierung
+  EN: Regierung
+  ZH: 
+* skill.wom.regierung.tooltip
+  EN: "Unbreakable defense combined with overwhelming offense rules over battle." |  |  On cast, you'll perform shield attacks in front of you. |  There is 3 Basic attacks, 1 Dash attack and |  1 Jump attack for both the sword and the shield. |  |  Some attacks (shields or sword attacks) will move your in front of you. |  While this occure, the shield will have a slight red field around it as an indicator. |  During this short period,you will block incoming attacks and |  perform an automatic counter attack. |  |  Depending on how you block an attack, you will increase you Shield Charges by a certain amount. |  (increased with sweeping edge lvl) |  Shield Charges can be stored for up to 90 and used in 2 ways: |   - With the Shield, by holding guard and casting a shield attack. |     You will convert all Shield charge into shield Overcharge, |     granting you damage resistance. |   - With the Sword, by holding guard and casting a sword attack. |     You will charge your sword and consume your |      shield charges slowly to perform a spin attack. |  |  While your shield is Overcharged, your shield attack will do |  increase damage after a sword attack based on the Overcharge amount. |  |  Getting damaged reduce your Shield Overcharge by 5. |  ( Sweeping edge on your Sword reduce this by 1 per level )
+  ZH: 
+* skill.wom.sakura_state
+  EN: Sakura state
+  ZH: 
+* skill.wom.sakura_state.tooltip
+  EN: "Sharpest blade forged in absolute serenity" |  |  On cast, you'll perform a Sakura slash. |  Sakura slashes can be declined in 2 form |   - while sprinting, |   you will fastly pass through enemys in front of you, slashing them along the way.  - while sprinting, (cost 2 stack) |   you will fastly pass through enemys in front of you, |   slashing them along the way. |   - while standing or walking, (cost 1 stack) |   you'll fastly slash in front of you. |  Sakura slashes automaticaly sheath your blade afterward. |  |  You can stack a total of 12 sakura slashes and Sweeping edge |  on your blade will grant you extra stack depending |  on the amount of stack you have on the first cast. | ([initial amont of stack] * 1/3 of the sweeping edge levels) |  |  After the innitial draw, you'll enter sakura state. |  If you don't draw a Sakura slash again within 4 seconds, you loose all your |  stacks and get out of sakura state. |  |  Slashing a target with a Dash attack or a Sakura slash, |  will stack Perpetual slashes on the target. |  (3 on dashes and sakura slash. |  6 on sakura dash slash |  this value is then multiply by 1/3 of the Sweeping edge lvl). |  If no action is performed for a set of time after landing perpetual slashes, |  All Perpetual slashes stacked on the target are triggered, |  slashing it in sequence for each stacks of Perpetual slashes
+  ZH: 
+* skill.wom.shadow_step
+  EN: Shadow step
+  ZH: 
+* skill.wom.shadow_step.tooltip
+  EN: §oSink in the shadows.§r | Moving in the shadow will twist space to make you move faster than the light itself. |  | While executing this skill, player become immune from physical attacks.
+  ZH: 
+* skill.wom.shooting_style
+  EN: Shooting Style
+  ZH: 
+* skill.wom.shooting_style.tooltip
+  EN: When empty handed, holding sneak while attacking will do kicks. |  |  The combo contain 3 different kick.
+  ZH: 
+* skill.wom.shulker_cloak
+  EN: Shulker cloak
+  ZH: 
+* skill.wom.shulker_cloak.tooltip
+  EN: Loose the ability to guard. |  |  Every 5 sec, You gain one level of shulker resistance.  |  | If you have at least 1 level of Shulker resistance, you will negate 60% of damage. |  | Getting damaged reduce the level by 1.
+  ZH: 
+* skill.wom.solar_arcano
+  EN: Solar Arcano
+  ZH: 
+* skill.wom.solar_arcano.tooltip
+  EN: "Witness the full force of a star" |  |  After each basic attack, a special icon will apear within a short period. |  Press the Skill button when you see it to perform a timed Solar attack. |  Solar attack cycle between ignites ( Polvora ) and explode ( Chispear ): |  |     Polvora : set the target in fire. if target is |     allready in fire, increase ignitions level by 1. |     (can only go up to 2) |  |     Chispear: if target is in fire, extinguish the fire and |     explode for a set of damage depending on the ignitions level. |     (3 => 6 => 9, +1 per sweeping edge lvl) |  |  Solar have a unique skill meter mechanique. |  Heat level, wich is showed by the percentage number on the skill, |  can change color (from red to white) depending on the Heating speed. |  Increase Heat level by increasing heating speed above |  the orange lvl by successfully performing Chispear. |  The heating speed increase depends on the target ignition level. |  |  Hold guard and press skill to perform Solar Brasero. |  Solar Brasero harvest heat level to perform incendiary spell: |  |     Obscuridad: Infuse your blade with soul fire, |     melting it into a new form. |     All attacks within this form trigger Chispear. |     Lock your heating speed to red. |  |     Crematorio: breath soul fire in front of you. |     Burns targets to ignitions level 3. |     Durations depends on the amount of time |     they stay in the flame. |  |     Infierno: Burn target around you in a spherical shape. |     The area of effect will keep growing until 10 sec. |     Every 2sec, target within the area are affected by polvora. |     (can increase ignition level to 3) |     During infierno, all the speed at wich heat level is affected is doubled.
+  ZH: 
+* skill.wom.soul_protection
+  EN: Soul protection
+  ZH: 
+* skill.wom.soul_protection.tooltip
+  EN: Loose the ability to guard. |  |  Each second you summon a soul that give 1% damage negation. | Your own soul give you 20% damage negation. |  |  Getting damaged will remove 3 souls.
+  ZH: 
+* skill.wom.spider_techniques
+  EN: Spider techniques
+  ZH: 
+* skill.wom.spider_techniques.tooltip
+  EN: Allow you to run on walls. |  |  Hold sprint and jump toward a wall to run on it. |  Release sprint to fall or release movement input to slide slowly. |  Sneak to reduce the slide fall even more. |  |  You can jump from a wall to another by adjusting horizontal view angle. |  The position you jump from will adjust the hight of the wall jump. | 
+  ZH: 
+* skill.wom.time_travel
+  EN: Time travel
+  ZH: 
+* skill.wom.time_travel.tooltip
+  EN: Register your position and health on cast. | After 5sec you'll be teleported back to your previus position and half of all damage taken within this time is healed. |  | Cast again to teleport early or sneak to cancel.
+  ZH: 
+* skill.wom.true_berserk
+  EN: True Wrath
+  ZH: 
+* skill.wom.true_berserk.tooltip
+  EN: "May the god fear you..." |  | Torment wrath makes the skill gauge unreadable.
+  ZH: 
+* skill.wom.unbreakable
+  EN: Unbreakable
+  ZH: 
+* skill.wom.unbreakable.tooltip
+  EN: Give you 3 charge of protection that grant you resistance and stun immunity uppon taking damage. | Lose a charge when taking damage.
+  ZH: 
+* skill.wom.vampirize
+  EN: Essence Extortion
+  ZH: 
+* skill.wom.vampirize.tooltip
+  EN: You heal yourself by 20% of the damage you deal.
+  ZH: 
+* skill.wom.vengeful_parry
+  EN: Vengeful parry
+  ZH: 
+* skill.wom.vengeful_parry.tooltip
+  EN: Put you in a guarding stance for 2sec. | You will hold your position during that time blocking all attack at no stamina cost. | After that you'll be able to send back all the damage in your next attack. | Refresh damage on recast. | 1sec cooldown. |  | Available Weapon Types : %s
+  ZH: 
+* skill.wom.voodoo_magic
+  EN: Voodoo magic
+  ZH: 
+* skill.wom.voodoo_magic.tooltip
+  EN: Loosing Health increase Stamina by half, | Loosing Stamina increase Health by half. |  | Sneak to transfer health into stamina at double rate. |  | Disable stamina auto recovery.
+  ZH: 
+* skill_tree.wom.acrobat
+  EN: Acrobat
+  ZH: 
+* skill_tree.wom.prodigy
+  EN: Prodigy
+  ZH: 
+* unlock_tip.epicskills.acrobat.aqua_maneuvre
+  EN:  Slaught 6 Elder Guadian and swim 6 km
+  ZH: 
+* unlock_tip.epicskills.acrobat.natural_sprinter
+  EN:  Slaught 5 Lycanth and sprint 20 km
+  ZH: 
+* unlock_tip.epicskills.acrobat.spider_techniques
+  EN:  Slaught 100 Spider
+  ZH: 
+* unlock_tip.epicskills.prodigy.all_eyes_on_me
+  EN:  Slaught 200 Saulomnk
+  ZH: 
+* unlock_tip.epicskills.prodigy.all_eyes_on_you
+  EN:  Slaught 200 Evil Skeleton
+  ZH: 
+* unlock_tip.epicskills.prodigy.arrow_tenacity
+  EN:  Slaught 10 skeleton
+  ZH: 
+* unlock_tip.epicskills.prodigy.avatar_of_might
+  EN:  Slaught 100 Hollow
+  ZH: 
+* unlock_tip.epicskills.prodigy.bull_charge
+  EN:  Slaught 40 Ravager
+  ZH: 
+* unlock_tip.epicskills.prodigy.buster_parade
+  EN:  Slaught 20 Hollow
+  ZH: 
+* unlock_tip.epicskills.prodigy.critical_knowledge
+  EN:  Slaught 100 Creeper and 300 mobs
+  ZH: 
+* unlock_tip.epicskills.prodigy.dancing_blade
+  EN:  Slaught 10 Witches and 300 mobs
+  ZH: 
+* unlock_tip.epicskills.prodigy.dodge_master
+  EN:  Slaught 100 skeleton
+  ZH: 
+* unlock_tip.epicskills.prodigy.dopamine
+  EN:  Slaught 54 Lycanth
+  ZH: 
+* unlock_tip.epicskills.prodigy.ender_obscuris
+  EN:  Slaught 500 Enderman
+  ZH: 
+* unlock_tip.epicskills.prodigy.ender_step
+  EN:  Slaught 100 Enderman
+  ZH: 
+* unlock_tip.epicskills.prodigy.inner_growth
+  EN:  Elimate the Ender Dragon
+  ZH: 
+* unlock_tip.epicskills.prodigy.lethal_focus
+  EN:  Slaught 10 Evil Skeleton and 900 mobs
+  ZH: 
+* unlock_tip.epicskills.prodigy.lunatic_vivacity
+  EN:  Slaught 18 Ghast
+  ZH: 
+* unlock_tip.epicskills.prodigy.manipulator
+  EN:  Slaught 13 Saulomnk
+  ZH: 
+* unlock_tip.epicskills.prodigy.perfect_bulwark
+  EN:  Slaught 100 guardian
+  ZH: 
+* unlock_tip.epicskills.prodigy.precise_roll
+  EN:  Sprint 8 km
+  ZH: 
+* unlock_tip.epicskills.prodigy.punishment_kick
+  EN:  Slaught 50 Enderman
+  ZH: 
+* unlock_tip.epicskills.prodigy.shadow_step
+  EN:  Elimate the Wither
+  ZH: 
+* unlock_tip.epicskills.prodigy.shooting_style
+  EN:  Slaught 5 Enderman
+  ZH: 
+* unlock_tip.epicskills.prodigy.shulker_cloak
+  EN:  Slaught 72 shulker
+  ZH: 
+* unlock_tip.epicskills.prodigy.soul_protection
+  EN:  Slaught 120 Wither Skeleton
+  ZH: 
+* unlock_tip.epicskills.prodigy.time_travel
+  EN:  Slaught 2000 Enderman
+  ZH: 
+* unlock_tip.epicskills.prodigy.vampirize
+  EN:  Slaught 40 Evil Skeleton
+  ZH: 
+* unlock_tip.epicskills.prodigy.voodoo_magic
+  EN:  Slaught 20 Evoker
+  ZH: 

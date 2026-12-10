@@ -1,4 +1,4 @@
-﻿// priority: 100
+// priority: 100
 // Forge 事件转接器（startup 脚本）
 //
 // KubeJS 2001.6.5 里 ForgeEvents 只在 startup_scripts 作用域可见，
@@ -17,6 +17,12 @@ ForgeEvents.onEvent('com.tacz.guns.api.event.common.EntityHurtByGunEvent$Post', 
 
 ForgeEvents.onEvent('net.minecraftforge.event.entity.living.LivingEvent$LivingTickEvent', event => {
   if (typeof global.mkSnipeLivingTick === 'function') global.mkSnipeLivingTick(event)
+})
+
+// ── 女仆防 WoM 武器（server_scripts/maid_wom_guard.js 实现） ─────────
+// 女仆一旦拿住 wom: 武器，WoM 的动画事件会 (Player) 强转女仆 -> 客户端 ClassCastException 闪退
+ForgeEvents.onEvent('net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent', event => {
+  if (typeof global.mkWomEquip === 'function') global.mkWomEquip(event)
 })
 
 // ── 枪械键位（client_scripts/tacz_input.js 实现，仅客户端注册） ───────
