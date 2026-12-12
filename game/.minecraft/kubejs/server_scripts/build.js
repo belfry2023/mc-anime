@@ -151,7 +151,7 @@ ServerEvents.tick(event => {
   if (!mkBuildAuto) return
   var server = event.server
   if (!server) return
-  if (server.tickCount % 20 !== 0) return
+  if (server.tickCount % (global.mkLite === true ? 40 : 20) !== 0) return
   server.players.forEach(p => {
     var creative = true
     try { creative = p.isCreative() } catch (e) { creative = true }

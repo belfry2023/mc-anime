@@ -325,7 +325,7 @@
   // 清掉旧版发的无限抗性/力量，并把面板拉回当前平衡值。
   ServerEvents.tick((e) => {
     var server = e.server
-    if (!server || server.tickCount % 200 !== 0) return
+    if (!server || server.tickCount % (global.mkLite === true ? 400 : 200) !== 0) return
     server.players.forEach((p) => {
       Object.keys(roles).forEach((key) => {
         var m = get(p, key)

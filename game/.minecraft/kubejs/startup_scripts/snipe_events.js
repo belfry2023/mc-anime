@@ -25,6 +25,11 @@ ForgeEvents.onEvent('net.minecraftforge.event.entity.living.LivingEquipmentChang
   if (typeof global.mkWomEquip === 'function') global.mkWomEquip(event)
 })
 
+// 玩家拿 wom: 物品右键女仆 -> 取消（别把 WoM 武器塞给女仆）
+ForgeEvents.onEvent('net.minecraftforge.event.entity.player.PlayerInteractEvent$EntityInteract', event => {
+  if (typeof global.mkWomInteract === 'function') global.mkWomInteract(event)
+})
+
 // ── 枪械键位（client_scripts/tacz_input.js 实现，仅客户端注册） ───────
 if (Platform.isClientEnvironment()) {
   ForgeEvents.onEvent('net.minecraftforge.client.event.InputEvent$MouseButton$Pre', event => {

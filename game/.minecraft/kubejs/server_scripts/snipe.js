@@ -155,7 +155,7 @@ function mkSnipeAggro (boss, player) {
 // 每 20 tick 续一次仇恨，防止 Boss 因为距离太远自己把目标清掉
 ServerEvents.tick(event => {
   var server = event.server
-  if (server.tickCount % 20 !== 0) return
+  if (server.tickCount % (global.mkLite === true ? 40 : 20) !== 0) return
   var now = server.tickCount
   for (var k in MKSnipeAggro) {
     var rec = MKSnipeAggro[k]

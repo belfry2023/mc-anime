@@ -599,7 +599,7 @@
 
   ServerEvents.tick(function (ev) {
     var server = ev.server
-    if (!server || server.tickCount % 5 !== 0) return
+    if (!server || server.tickCount % (global.mkLite === true ? 10 : 5) !== 0) return
     // 兜底：所有登记过的倒地女仆，不管她是否还在小队名单里，都要走计时/救援
     try {
       Object.keys(DOWNED).forEach(function (uid) {

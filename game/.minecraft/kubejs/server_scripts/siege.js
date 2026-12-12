@@ -153,6 +153,7 @@ ServerEvents.commandRegistry(function (event) {
 })
 
 ServerEvents.tick(function (event) {
+if (global.mkLite === true) return // [MKPERF-LITE]
   var server = event.server
   if (server.tickCount % SIEGE_PERIOD !== 0) return
   try { sieTick(server) } catch (err) { console.info('[MKSIEGE] ' + err) }

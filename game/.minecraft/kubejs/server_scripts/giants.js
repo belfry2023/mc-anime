@@ -290,6 +290,7 @@ ServerEvents.commandRegistry((event) => {
 
 // ===== 每秒巡查：血条同步 / 消失播报+奖励 / 夜晚随机降临 =====
 ServerEvents.tick((event) => {
+  if (global.mkLite === true) return // [MKPERF-LITE]
   var server = event.server
   var now = server.tickCount
   if (now % 20 !== 0) return

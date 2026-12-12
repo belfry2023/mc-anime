@@ -277,6 +277,7 @@
   }
 
   ServerEvents.tick(function (event) {
+  if (global.mkLite === true) return // [MKPERF-LITE]
     if (!state.on) return
     var server = event.server
     try {

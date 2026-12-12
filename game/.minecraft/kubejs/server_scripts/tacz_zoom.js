@@ -49,6 +49,7 @@
       if (!server) return
       var players = server.players
       if (!players || players.isEmpty()) return
+      if (global.mkLite === true && server.tickCount % 2 !== 0) return // [MKPERF-LITE]
 
       var it = players.iterator()
       while (it.hasNext()) {

@@ -217,6 +217,7 @@ function mbTick(server) {
 }
 
 ServerEvents.tick(function (event) {
+  if (global.mkLite === true) return // [MKPERF-LITE]
   try {
     mbTick(event.server)
   } catch (errTick) {

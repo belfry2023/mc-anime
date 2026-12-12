@@ -749,6 +749,7 @@
   }
 
   ServerEvents.tick(function (ev) {
+  if (global.mkLite === true) return // [MKPERF-LITE]
     var server = ev.server
     if (!server) return
     var t = server.tickCount

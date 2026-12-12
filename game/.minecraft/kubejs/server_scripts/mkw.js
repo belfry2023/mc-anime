@@ -281,6 +281,7 @@ function warStop(server, msg) {
 }
 
 ServerEvents.tick(function (event) {
+  if (global.mkLite === true) return // [MKPERF-LITE]
   if (!war.active) return
   var server = event.server
   if (server.tickCount % 20 !== 0) return

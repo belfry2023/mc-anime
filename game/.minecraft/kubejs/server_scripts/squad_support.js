@@ -594,7 +594,7 @@
     target: change
   }
   ServerEvents.tick((ev) => {
-    if (ev.server.tickCount % 10 === 0) survey(ev.server)
+    if (ev.server.tickCount % (global.mkLite === true ? 40 : 10) === 0) survey(ev.server) // [MKPERF-LITE]
   })
   PlayerEvents.loggedOut((ev) => {
     delete previous[String(ev.player.uuid)]
