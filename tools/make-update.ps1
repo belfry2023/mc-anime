@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 #  make-update.ps1 —— 房主侧：把「上次发布之后的改动」打成增量更新包
 #  用法：
 #    powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-update.ps1 -Upload
