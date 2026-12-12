@@ -64,6 +64,7 @@ $allowed = @(
     '^tools/低配优化\.ps1$',
     '^[^/]+\.bat$',
     '^README\.md$',
+    '^game/\.minecraft/modlist\.json$',
     '^MODS\.md$',
     '^[^/]+\.md$'
 )

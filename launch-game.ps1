@@ -140,6 +140,35 @@ try {
     }
 } catch { }
 
+# ---- 启动前自检：按 modlist.json 清理「已从整合包移除」的模组 jar ----
+# modlist.json 由发版流程按当前包的 mods 目录生成（规范清单）。本地多出来的 jar 会被移到
+# mods\_obsolete\ 而不是直接删掉，想回退还能拿回来；这样客户端不会带着已废弃模组启动
+# （例如会导致闪退的 WoM 武器包、会卡死的血浴包、会导致 mod channel 不匹配的珍妮）。
+try {
+    $listFile = Join-Path $mc 'modlist.json'
+    $modsDir = Join-Path $mc 'mods'
+    if ((Test-Path $listFile) -and (Test-Path $modsDir)) {
+        $canon = Get-Content $listFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($canon -and $canon.mods) {
+            $set = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+            foreach ($n in @($canon.mods)) { if ($n) { [void]$set.Add([string]$n) } }
+            $stale = @()
+            foreach ($f in Get-ChildItem $modsDir -File -Filter '*.jar' -ErrorAction SilentlyContinue) {
+                if (-not $set.Contains($f.Name)) { $stale += $f }
+            }
+            if ($stale.Count -gt 0) {
+                $trash = Join-Path $modsDir '_obsolete'
+                if (-not (Test-Path $trash)) { New-Item -ItemType Directory -Path $trash -Force | Out-Null }
+                foreach ($f in $stale) {
+                    try { Move-Item $f.FullName (Join-Path $trash $f.Name) -Force } catch { }
+                    Write-Host ('[自检] 已移除过期模组：' + $f.Name) -ForegroundColor DarkYellow
+                }
+                Write-Host ('[自检] 共清理 ' + $stale.Count + ' 个已从整合包移除的模组（备份在 mods\_obsolete）。') -ForegroundColor Yellow
+            }
+        }
+    }
+} catch { }
+
 $natives  = Join-Path $mc 'natives'
 $forgeVer = '1.20.1-forge-47.4.29'
 

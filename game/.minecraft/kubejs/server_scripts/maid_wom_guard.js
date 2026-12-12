@@ -47,6 +47,23 @@ function womDropAt(m, stack) {
     return false
 }
 
+// ── 槽位工具：只用 EquipmentSlot 对象，绝不把字符串传给 setItemSlot（Rhino 强转会抛
+//    IllegalArgumentException: 'main_hand' is not a valid enum constant，直接把存档 tick 崩掉）──
+function womESlot(name) {
+    try { return Java.loadClass('net.minecraft.world.entity.EquipmentSlot')[name] } catch (errES) {}
+    return null
+}
+
+function womClearSlot(m, slotObj) {
+    if (!m || !slotObj) return false
+    try { m.setItemSlot(slotObj, Item.of('minecraft:air')); return true } catch (errC1) {}
+    try { m.setItemSlot(slotObj, Item.of('minecraft:air', 0)); return true } catch (errC2) {}
+    try {
+        console.error('[MKWOM] clear slot failed: ' + slotObj)
+    } catch (errC3) {}
+    return false
+}
+
 // ── 防线 1：装备变化时立刻拦截（startup_scripts/snipe_events.js 转发） ──
 global.mkWomEquip = function (event) {
     try {
@@ -54,22 +71,17 @@ global.mkWomEquip = function (event) {
         if (!womIsMaid(e)) return
         var to = event.getTo()
         if (!womIsWomItem(to)) return
-        var slotName = ''
-        try { slotName = String(event.getSlot()) } catch (errSlot) {}
+        var slotObj = null
+        try { slotObj = event.getSlot() } catch (errSlot) {}
+        if (!slotObj) return
         var key = ''
-        if (slotName.indexOf('MAINHAND') === 0) key = 'main_hand'
-        else if (slotName.indexOf('OFFHAND') === 0) key = 'off_hand'
-        else if (slotName.indexOf('HEAD') === 0) key = 'head'
-        else if (slotName.indexOf('CHEST') === 0) key = 'chest'
-        else if (slotName.indexOf('LEGS') === 0) key = 'legs'
-        else if (slotName.indexOf('FEET') === 0) key = 'feet'
-        if (!key) return
+        try { key = String(slotObj) } catch (errName) {}
         var id = ''
         var cnt = 0
         try { id = String(to.id) } catch (errId) {}
         try { cnt = to.count } catch (errCnt) { cnt = 1 }
         womDropAt(e, to)
-        try { e.setItemSlot(key, Item.of('minecraft:air')) } catch (errClear) {}
+        womClearSlot(e, slotObj)
         try {
             var p = e.level.getNearestPlayer(e, 24)
             if (p) p.tell(Text.of('§c[MK] 女仆不能拿 WoM 武器（' + id + '），已还到地上'))
@@ -104,19 +116,17 @@ function womScanOnce(level, dryRun) {
             var e = arr[i]
             if (!womIsMaid(e)) continue
             var slots = []
-            try { slots.push(['main_hand', e.getMainHandItem()]) } catch (errA) {}
-            try { slots.push(['off_hand', e.getOffHandItem()]) } catch (errB) {}
+            try { slots.push([womESlot('MAINHAND'), 'main_hand', e.getMainHandItem()]) } catch (errA) {}
+            try { slots.push([womESlot('OFFHAND'), 'off_hand', e.getOffHandItem()]) } catch (errB) {}
             for (var s = 0; s < slots.length; s++) {
-                var stack = slots[s][1]
+                var slotObj = slots[s][0]
+                var stack = slots[s][2]
                 if (!womIsWomItem(stack)) continue
-                var rec = { maid: e, slot: slots[s][0], id: String(stack.id), count: stack.count }
+                var rec = { maid: e, slot: slots[s][1], id: String(stack.id), count: stack.count }
                 found.push(rec)
                 if (dryRun) continue
                 womDropAt(e, stack)
-                try {
-                    if (rec.slot === 'main_hand') e.setItemSlot('main_hand', Item.of('minecraft:air'))
-                    else e.setItemSlot('off_hand', Item.of('minecraft:air'))
-                } catch (errClear) {}
+                womClearSlot(e, slotObj)
             }
         }
     } catch (errScan) {
